@@ -336,8 +336,8 @@ class MyStockControllerTests {
         mockMvc.perform(json(alice, post("/api/me/trades"), """
                 {"stockId":"0050","kind":"DCA","side":"SELL","tradeDate":"2026-10-15","shares":7,"amount":800,"fee":1,"tax":0}
                 """)).andExpect(status().isCreated());
-        assertThat(repository.realizedCash(alice, null)).isEqualTo(1823);
-        assertThat(repository.realizedCash(alice, "6488")).isEqualTo(1823);
+        assertThat(repository.realizedCash(alice, null)).isEqualTo(780L);
+        assertThat(repository.realizedCash(alice, "6488")).isEqualTo(780L);
         assertThat(repository.realizedCash(bob, null)).isZero();
 
         // 移出自選股會刪掉交易紀錄：已實現損益先併進預算

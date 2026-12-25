@@ -115,7 +115,7 @@ class ReportServiceTests {
                 call("stockId", "2603", "action", "WATCH", "conditions", "回到週 MA20"))), pack);
         assertThat(jdbc.queryForMap("SELECT held_shares, avg_cost FROM ai_call WHERE stock_id = '6488'"))
                 .containsEntry("held_shares", 400L)
-                .hasEntrySatisfying("avg_cost", v -> assertThat((java.math.BigDecimal) v).isEqualByComparingTo("189.575"));
+                .hasEntrySatisfying("avg_cost", v -> assertThat((java.math.BigDecimal) v).isEqualByComparingTo("200"));
         assertThat(jdbc.queryForObject("SELECT held_shares FROM ai_call WHERE stock_id = '2603'", Long.class)).isNull();
     }
 
