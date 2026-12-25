@@ -1,0 +1,20 @@
+# 暫時：確認 Claude token 能用（測完就刪）
+name: Claude check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: anthropics/claude-code-action@a26b07d8c778b0c43f64618e5fd29fd0f8af72e8 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: 用 Write 工具把 OK 寫到 analyst-out/check.txt，然後結束。
+          claude_args: --max-turns 5 --allowedTools "Write(./analyst-out/**),Write(/${{ github.workspace }}/analyst-out/**),Edit(./analyst-out/**),Edit(/${{ github.workspace }}/analyst-out/**)"
+      - run: test -s analyst-out/check.txt
