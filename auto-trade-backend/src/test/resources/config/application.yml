@@ -1,0 +1,6 @@
+# 測試專用設定（只在跑測試時生效，會覆蓋 src/main/resources/application.yml 的同名設定）
+app:
+  auth:
+    google-client-id: test-client-id
+    admin-emails: admin@example.com
+    jwt-secret: test-only-secret-test-only-secret-1234567890

@@ -1,0 +1,81 @@
+.dca-form {
+  margin-bottom: 16px;
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+  margin: 12px 0 6px;
+
+  label,
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  input,
+  select {
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9375rem;
+  }
+
+  input {
+    width: 120px;
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+
+  .label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  b {
+    font-size: 1.25rem;
+  }
+
+  small {
+    font-size: 0.75rem;
+  }
+}
+
+.warn {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: var(--warn, #b7791f);
+}
+
+@media (max-width: 480px) {
+  .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tile b {
+    font-size: 1.0625rem;
+  }
+}

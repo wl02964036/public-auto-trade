@@ -1,0 +1,45 @@
+{
+  "_comment": "總經事件（官方公布的時程，每年更新一次；2026-11-27 依聯準會 11/12 修訂公告更新 2027 年 FOMC，CPI 已對過勞工統計局 2027 年時程，台灣央行 2027 年日期依央行 2026-12-17 公布的 116 年理監事會預定日期補上）。FOMC：聯準會利率決議（美東 14:00 公布，台灣時間隔天凌晨）；US_CPI：美國勞工統計局 CPI（美東 08:30，台灣時間當天晚上）；CBC：台灣央行理監事會（會後記者會）；ELECTION：全國性選舉投票日（台灣看中選會公告；美國聯邦選舉是法定日期：11 月第一個星期一之後的星期二）。",
+  "sources": {
+    "FOMC": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    "US_CPI": "https://www.bls.gov/schedule/news_release/cpi.htm",
+    "CBC": "https://www.cbc.gov.tw/tw/cp-302-197354-6795d-1.html",
+    "ELECTION": "https://www.cec.gov.tw/"
+  },
+  "events": [
+    { "date": "2026-11-28", "kind": "ELECTION", "title": "台灣九合一地方選舉投票", "time": "週六投票，選後第一個交易日 11/30（週一）", "detail": "中選會 2026-08-20 公告" },
+    { "date": "2028-11-07", "kind": "ELECTION", "title": "美國總統大選投票", "time": "台灣時間 11/8 白天起陸續開票", "detail": "美國聯邦選舉法定日期" },
+
+    { "date": "2026-10-28", "kind": "FOMC", "title": "FOMC 利率決議", "time": "台灣時間 10/29 凌晨 02:00" },
+    { "date": "2026-12-09", "kind": "FOMC", "title": "FOMC 利率決議（含經濟預測）", "time": "台灣時間 12/10 凌晨 03:00" },
+    { "date": "2027-01-27", "kind": "FOMC", "title": "FOMC 利率決議（暫定）", "time": "台灣時間 1/28 凌晨 03:00" },
+    { "date": "2027-03-17", "kind": "FOMC", "title": "FOMC 利率決議（暫定）", "time": "台灣時間 3/18 凌晨 02:00" },
+    { "date": "2027-04-28", "kind": "FOMC", "title": "FOMC 利率決議（暫定）", "time": "台灣時間 4/29 凌晨 02:00" },
+    { "date": "2027-06-09", "kind": "FOMC", "title": "FOMC 利率決議（暫定）", "time": "台灣時間 6/10 凌晨 02:00" },
+    { "date": "2027-07-28", "kind": "FOMC", "title": "FOMC 利率決議（暫定）", "time": "台灣時間 7/29 凌晨 02:00" },
+    { "date": "2027-09-15", "kind": "FOMC", "title": "FOMC 利率決議（暫定）", "time": "台灣時間 9/16 凌晨 02:00" },
+    { "date": "2027-10-27", "kind": "FOMC", "title": "FOMC 策略會議（暫定，這次不做利率決議）", "time": "只討論長期貨幣政策策略，不公布利率決定", "detail": "聯準會 2026-11-12 公告修訂 2027 年時程" },
+    { "date": "2027-11-17", "kind": "FOMC", "title": "FOMC 利率決議（暫定，原 12/8 提前）", "time": "台灣時間 11/18 凌晨 03:00", "detail": "聯準會 2026-11-12 公告：原定 12/7～8 的會議改到 11/16～17，12 月不開會" },
+
+    { "date": "2026-11-10", "kind": "US_CPI", "title": "美國 CPI（10 月）", "time": "台灣時間 21:30" },
+    { "date": "2026-12-10", "kind": "US_CPI", "title": "美國 CPI（11 月）", "time": "台灣時間 21:30" },
+    { "date": "2027-01-13", "kind": "US_CPI", "title": "美國 CPI（12 月）", "time": "台灣時間 21:30" },
+    { "date": "2027-02-11", "kind": "US_CPI", "title": "美國 CPI（1 月）", "time": "台灣時間 21:30" },
+    { "date": "2027-03-10", "kind": "US_CPI", "title": "美國 CPI（2 月）", "time": "台灣時間 21:30" },
+    { "date": "2027-04-13", "kind": "US_CPI", "title": "美國 CPI（3 月）", "time": "台灣時間 20:30" },
+    { "date": "2027-05-12", "kind": "US_CPI", "title": "美國 CPI（4 月）", "time": "台灣時間 20:30" },
+    { "date": "2027-06-10", "kind": "US_CPI", "title": "美國 CPI（5 月）", "time": "台灣時間 20:30" },
+    { "date": "2027-07-14", "kind": "US_CPI", "title": "美國 CPI（6 月）", "time": "台灣時間 20:30" },
+    { "date": "2027-08-11", "kind": "US_CPI", "title": "美國 CPI（7 月）", "time": "台灣時間 20:30" },
+    { "date": "2027-09-14", "kind": "US_CPI", "title": "美國 CPI（8 月）", "time": "台灣時間 20:30" },
+    { "date": "2027-10-14", "kind": "US_CPI", "title": "美國 CPI（9 月）", "time": "台灣時間 20:30" },
+    { "date": "2027-11-10", "kind": "US_CPI", "title": "美國 CPI（10 月）", "time": "台灣時間 21:30" },
+    { "date": "2027-12-10", "kind": "US_CPI", "title": "美國 CPI（11 月）", "time": "台灣時間 21:30" },
+
+    { "date": "2026-12-17", "kind": "CBC", "title": "台灣央行理監事會", "time": "會後記者會" },
+    { "date": "2027-03-18", "kind": "CBC", "title": "台灣央行理監事會", "time": "會後記者會" },
+    { "date": "2027-06-17", "kind": "CBC", "title": "台灣央行理監事會", "time": "會後記者會" },
+    { "date": "2027-09-23", "kind": "CBC", "title": "台灣央行理監事會", "time": "會後記者會" },
+    { "date": "2027-12-16", "kind": "CBC", "title": "台灣央行理監事會", "time": "會後記者會" }
+  ]
+}

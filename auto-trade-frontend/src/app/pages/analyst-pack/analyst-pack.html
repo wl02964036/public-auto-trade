@@ -1,0 +1,341 @@
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+} @else if (!pack()) {
+  <p class="loading">載入中…</p>
+} @else {
+  @let p = pack()!;
+  <div class="notice">
+    這是 AI 分析師會讀到的資料：數字都由程式算好（漲跌停、均線、賣壓區、持股現值），AI
+    只讀不算。缺資料的股票會標「不可建議買進」，AI 也不准給買價。請先核對數字。
+  </div>
+
+  @if (p.error) {
+    <p class="error">● {{ p.error }}</p>
+  } @else {
+    <section class="card">
+      <div class="card-head">
+        <h2>
+          基準日 <span class="num">{{ p.dataDate }}</span>
+        </h2>
+        <button type="button" class="ghost small" (click)="showJson.set(!showJson())">
+          {{ showJson() ? '收起原始資料' : '看原始資料' }}
+        </button>
+      </div>
+      <dl class="summary inline">
+        @if (p.market?.taiex; as t) {
+          <div class="row">
+            <dt>加權</dt>
+            <dd class="num {{ f.trend(t.change) }}">
+              {{ f.price(t.close) }}（{{ f.pct(t.changePct) }}）
+            </dd>
+          </div>
+        }
+        @if (p.market?.tpex; as t) {
+          <div class="row">
+            <dt>櫃買</dt>
+            <dd class="num {{ f.trend(t.change) }}">
+              {{ f.price(t.close) }}（{{ f.pct(t.changePct) }}）
+            </dd>
+          </div>
+        }
+        @if (p.market?.institutionalYi; as i) {
+          <div class="row">
+            <dt>外資／投信／自營（億）</dt>
+            <dd class="num">
+              {{ f.signed(i['foreign'], 2) }}／{{ f.signed(i['trust'], 2) }}／{{
+                f.signed(i['dealer'], 2)
+              }}
+            </dd>
+          </div>
+        }
+        @if (p.portfolio; as pf) {
+          <div class="row">
+            <dt>預算／持股成本／可投入</dt>
+            <dd class="num">
+              {{ pf.budget === null ? '未設定' : f.price(pf.budget, 0) }}／{{
+                f.price(pf.holdingCost, 0)
+              }}／{{ pf.available === null ? '—' : f.price(pf.available, 0) }}
+            </dd>
+          </div>
+        }
+      </dl>
+      @if (globals().length) {
+        <h3>海外行情</h3>
+        <dl class="summary inline">
+          @for (g of globals(); track g.symbol) {
+            <div class="row">
+              <dt>{{ g.name }}</dt>
+              <dd class="num">
+                @if (g.last; as r) {
+                  <span class="{{ f.trend(r.changePct) }}">
+                    {{ f.price(r.close) }}（{{ f.pct(r.changePct) }}）
+                  </span>
+                  <span class="muted global-date">{{ r.date }}{{ r.settled ? '' : '・暫定' }}</span>
+                } @else {
+                  <span class="muted">尚無資料</span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+        <p class="hint muted">暫定 = Yahoo 的值，等官方值（美股：FRED；KOSPI：韓國央行）發布後定案。KOSPI 與台股同時段，不是領先指標。</p>
+      }
+      @if (p.usNews) {
+        <h3>美股新聞 <small class="muted">finnhub 原文・{{ usNews().length }} 則</small></h3>
+        @if (!usNews().length) {
+          <p class="hint muted">最近沒有收到美股新聞（排程 07:20、21:20）。</p>
+        } @else {
+          <ul class="us-news">
+            @for (n of usNews().slice(0, 12); track n.url) {
+              <li>
+                <small class="muted num">{{ n.time }}</small>
+                <span class="tag">{{ n.symbol }}</span>
+                <a [href]="n.url" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>
+                @if (n.source) {
+                  <small class="muted"> - {{ n.source }}</small>
+                }
+              </li>
+            }
+          </ul>
+        }
+      }
+      @if (p.portfolio && p.portfolio.budget === null) {
+        <p class="hint">
+          還沒設定預算：到<a routerLink="/portfolio">自選股</a>的「我的持股」卡片按「設定預算」，AI
+          才能建議持股分配。
+        </p>
+      }
+      @if (showJson()) {
+        <div class="json-head">
+          <button type="button" class="ghost small" (click)="copy()">
+            {{ copied() ? '已複製' : '複製' }}
+          </button>
+        </div>
+        <pre class="json">{{ json() }}</pre>
+      }
+    </section>
+
+    @for (s of p.stocks ?? []; track s.stockId) {
+      <section class="card stock-card">
+        <div class="card-head">
+          <h2>
+            <span class="num">{{ s.stockId }}</span> {{ s.name ?? '' }}
+            @if (s.etf) {
+              <span class="tag">ETF</span>
+            }
+          </h2>
+          <span class="badge" [class.ok]="s.canSuggestBuy" [class.bad]="!s.canSuggestBuy">
+            {{ s.canSuggestBuy ? '資料齊全' : '不可建議買進' }}
+          </span>
+        </div>
+        @if (s.missing.length) {
+          <p class="hint bad-text">缺：{{ s.missing.join('、') }}</p>
+        }
+
+        <ul class="info-list">
+          <li>
+            <div class="li-main">
+              <b>收盤</b><small class="muted num">{{ s.date }}</small>
+            </div>
+            <div class="li-side num {{ f.trend(s.change) }}">
+              {{ f.price(s.close) }}（{{ f.pct(s.changePct) }}）
+              @if (s.volumeRatio != null) {
+                <br /><small class="muted">量比 {{ s.volumeRatio }}×</small>
+              }
+            </div>
+          </li>
+          <li>
+            <div class="li-main"><b>次一交易日漲停／跌停</b></div>
+            <div class="li-side num">
+              <span class="up">{{ f.price(s.nextLimitUp) }}</span
+              >／<span class="down">{{ f.price(s.nextLimitDown) }}</span>
+            </div>
+          </li>
+          <li>
+            <div class="li-main">
+              <b>日 MA20</b><small class="muted">掛單價 {{ f.price(s.ma20OrderPrice) }}</small>
+            </div>
+            <div class="li-side num">
+              {{ f.price(s.ma20) }}<br /><small class="muted"
+                >收盤距離 {{ f.pct(s.distMa20Pct) }}</small
+              >
+            </div>
+          </li>
+          <li>
+            <div class="li-main">
+              <b>週 MA20</b
+              ><small class="muted">掛單價 {{ f.price(s.weeklyMa20OrderPrice) }}</small>
+            </div>
+            <div class="li-side num">
+              {{ f.price(s.weeklyMa20) }}<br /><small class="muted"
+                >收盤距離 {{ f.pct(s.distWeeklyMa20Pct) }}</small
+              >
+            </div>
+          </li>
+          <li>
+            <div class="li-main"><b>季線 MA60</b><small class="muted">60 日高／低</small></div>
+            <div class="li-side num">
+              {{ f.price(s.ma60) }}<br /><small class="muted"
+                >{{ f.price(s.high60) }}／{{ f.price(s.low60) }}</small
+              >
+            </div>
+          </li>
+          @if (s.volumeZones; as z) {
+            <li>
+              <div class="li-main">
+                <b>賣壓區</b><small class="muted">收盤以上、近 120 日成交量最多</small>
+              </div>
+              <div class="li-side num">
+                @for (x of z.above; track x.low) {
+                  {{ f.price(x.low) }}～{{ f.price(x.high) }}
+                  <small class="muted">{{ x.share }}%</small><br />
+                } @empty {
+                  <span class="muted">無（收盤在近期高檔）</span>
+                }
+              </div>
+            </li>
+            <li>
+              <div class="li-main">
+                <b>支撐區</b><small class="muted">收盤以下、近 120 日成交量最多</small>
+              </div>
+              <div class="li-side num">
+                @for (x of z.below; track x.low) {
+                  {{ f.price(x.low) }}～{{ f.price(x.high) }}
+                  <small class="muted">{{ x.share }}%</small><br />
+                } @empty {
+                  <span class="muted">無</span>
+                }
+              </div>
+            </li>
+          }
+          @if (s.institutional; as i) {
+            <li>
+              <div class="li-main">
+                <b>外資</b><small class="muted">今日／5 日／20 日（張）</small>
+              </div>
+              <div class="li-side num">
+                {{ f.signed(investor(i.today, 'foreign')) }}／{{
+                  f.signed(investor(i.sum5, 'foreign'))
+                }}／{{ f.signed(investor(i.sum20, 'foreign')) }} <br /><small class="muted">{{
+                  i.foreignStreak > 0
+                    ? '連買 ' + i.foreignStreak + ' 天'
+                    : i.foreignStreak < 0
+                      ? '連賣 ' + -i.foreignStreak + ' 天'
+                      : '今日無方向'
+                }}</small>
+              </div>
+            </li>
+            <li>
+              <div class="li-main"><b>投信／自營</b><small class="muted">今日（張）</small></div>
+              <div class="li-side num">
+                {{ f.signed(investor(i.today, 'trust')) }}／{{
+                  f.signed(investor(i.today, 'dealer'))
+                }}
+              </div>
+            </li>
+          }
+          @if (s.margin; as m) {
+            <li>
+              <div class="li-main"><b>融資餘額</b><small class="muted">今日增減／5 日</small></div>
+              <div class="li-side num">
+                {{ f.price(m.marginBalance, 0) }} 張<br /><small class="muted"
+                  >{{ f.signed(m.marginChange1) }}／{{ f.signed(m.marginChange5) }}</small
+                >
+              </div>
+            </li>
+          }
+          @if (s.valuation; as v) {
+            <li>
+              <div class="li-main"><b>本益比／淨值比／殖利率</b></div>
+              <div class="li-side num">
+                {{ v.per ?? '—' }}／{{ v.pbr ?? '—' }}／{{ v.dividendYield ?? '—' }}%
+              </div>
+            </li>
+          }
+          @if (s.revenue; as r) {
+            <li>
+              <div class="li-main">
+                <b>月營收</b><small class="muted num">{{ r.month }}</small>
+              </div>
+              <div class="li-side num">
+                {{ r.revenueYi }} 億<br /><small class="muted"
+                  >年增 {{ f.pct(r.yoyPct) }}・月增 {{ f.pct(r.momPct) }}</small
+                >
+              </div>
+            </li>
+          }
+          @if (s.financials?.length) {
+            <li class="fin">
+              <div class="li-main"><b>季報</b><small class="muted">單季；年增＝跟去年同季比</small></div>
+              <div class="fin-scroll">
+                <table class="fin-table num">
+                  <thead>
+                    <tr>
+                      <th>季度</th>
+                      <th>營收（億）</th>
+                      <th>EPS</th>
+                      <th>毛利率</th>
+                      <th>營益率</th>
+                      <th>淨利率</th>
+                      <th>EPS 年增</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (q of s.financials; track q.quarter) {
+                      <tr>
+                        <td>{{ q.quarter }}{{ q.q4Derived ? '*' : '' }}</td>
+                        <td>{{ q.revenueYi === null ? '—' : f.price(q.revenueYi, 1) }}</td>
+                        <td>{{ q.eps ?? '—' }}</td>
+                        <td>{{ q.grossMarginPct === null ? '—' : q.grossMarginPct + '%' }}</td>
+                        <td>{{ q.operatingMarginPct === null ? '—' : q.operatingMarginPct + '%' }}</td>
+                        <td>{{ q.netMarginPct === null ? '—' : q.netMarginPct + '%' }}</td>
+                        <td class="{{ f.trend(q.epsYoYPct ?? null) }}">{{ f.pct(q.epsYoYPct ?? null) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (hasDerived(s)) {
+                <small class="muted">* 第 4 季原始資料是全年累計，已扣掉前三季換成單季</small>
+              }
+            </li>
+          }
+          @if (s.holding; as h) {
+            <li>
+              <div class="li-main">
+                <b>持股</b><small class="muted">{{ h.shares }} 股</small>
+              </div>
+              <div class="li-side num">
+                現值 {{ f.price(h.value, 0) }}・成本 {{ f.price(h.cost, 0) }}<br /><span
+                  class="{{ f.trend(h.pnl) }}"
+                  >{{ f.signed(h.pnl, 0) }}（{{ f.pct(h.pnlPct) }}）</span
+                >
+              </div>
+            </li>
+          }
+          <li>
+            <div class="li-main"><b>資料日期</b></div>
+            <div class="li-side num small-text">
+              @for (e of entries(s); track e[0]) {
+                <span [class.muted]="!e[1]">{{ labels[e[0]] ?? e[0] }} {{ e[1] ?? '無' }}</span
+                ><br />
+              }
+            </div>
+          </li>
+        </ul>
+
+        @if (s.news.length) {
+          <h3>近 3 日新聞</h3>
+          <ul class="news">
+            @for (n of s.news; track n.link) {
+              <li>
+                <small class="muted num">{{ n.time }}</small>
+                <a [href]="n.link" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+}

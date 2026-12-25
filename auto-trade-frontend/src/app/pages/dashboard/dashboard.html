@@ -1,0 +1,157 @@
+<div class="grid">
+  @if (pwa.canInstall() || (pwa.isIos && !pwa.installed())) {
+    <section class="card install">
+      <header class="card-header">
+        <h2>安裝到手機或電腦</h2>
+      </header>
+      <p class="hint">安裝後會出現在主畫面，像 App 一樣全螢幕開啟。</p>
+      @if (pwa.canInstall()) {
+        <div class="actions">
+          <button type="button" class="primary" (click)="pwa.install()">安裝 App</button>
+        </div>
+      } @else {
+        <p class="hint">iPhone：用 Safari 開啟本站，點下方「分享」按鈕，選「加入主畫面」。</p>
+      }
+    </section>
+  }
+  @if (!auth.isLoggedIn()) {
+    <section class="card intro">
+      <h2>歡迎使用 Auto Trade</h2>
+      <p>用白話整理台股行情、三大法人、融資融券與技術指標，幫助剛入門的投資人看懂市場。</p>
+      <ol class="steps">
+        <li>註冊帳號，或使用 Google 帳號登入</li>
+        <li>到 FinMind 免費申請 API Token</li>
+        <li>在「設定 › FinMind Token」貼上，就能查看市場行情</li>
+      </ol>
+      <div class="actions">
+        <a class="primary" routerLink="/login">登入／註冊</a>
+        <a class="ghost" routerLink="/guide/finmind">如何取得 FinMind Token</a>
+      </div>
+    </section>
+  } @else if (auth.isAdmin()) {
+    <section class="card">
+      <header class="card-header">
+        <h2>FinMind Token</h2>
+      </header>
+      @if (serverFinmind(); as f) {
+        @if (f.pausedUntil) {
+          <p class="status error"><span class="dot"></span>暫停呼叫中</p>
+          <p class="hint">
+            {{ f.pauseReason }}，{{ f.pausedUntil | date: 'HH:mm' }} 前排程不會呼叫 FinMind。
+          </p>
+        } @else if (f.used !== null && f.limit !== null) {
+          <p class="status ok"><span class="dot"></span>已設定（GitHub Actions）</p>
+          <p class="hint">
+            排程最後一次記錄（{{ f.checkedAt | date: 'MM-dd HH:mm' }}）：已用
+            <span class="num">{{ f.used }}</span> / <span class="num">{{ f.limit }}</span> 次
+          </p>
+        } @else {
+          <p class="status ok"><span class="dot"></span>已設定（GitHub Actions）</p>
+          <p class="hint">排程執行後會顯示用量。</p>
+        }
+      } @else if (serverFinmindError()) {
+        <p class="status error"><span class="dot"></span>查詢失敗</p>
+        <p class="hint">{{ serverFinmindError() }}</p>
+      } @else {
+        <p class="status loading"><span class="dot"></span>檢查中</p>
+      }
+      <div class="actions">
+        <a class="ghost" routerLink="/schedules/list">前往排程</a>
+      </div>
+    </section>
+  } @else {
+    <section class="card">
+      <header class="card-header">
+        <h2>FinMind Token</h2>
+      </header>
+      @if (finmind.hasToken()) {
+        <p class="status ok"><span class="dot"></span>已設定</p>
+        <p class="hint">市場行情會用你的 token 直接向 FinMind 查詢。</p>
+      } @else {
+        <p class="status error"><span class="dot"></span>尚未設定</p>
+        <p class="hint">設定後才能查看市場行情。</p>
+      }
+      <div class="actions">
+        <a class="ghost" routerLink="/settings/finmind">{{
+          finmind.hasToken() ? '管理 Token' : '前往設定'
+        }}</a>
+        @if (!finmind.hasToken()) {
+          <a class="ghost" routerLink="/guide/finmind">申請教學</a>
+        }
+      </div>
+    </section>
+  }
+
+  @if (auth.isAdmin()) {
+    <section class="card" aria-labelledby="health-title">
+      <header class="card-header">
+        <h2 id="health-title">後端連線</h2>
+        <button type="button" (click)="checkBackend()" [disabled]="state() === 'loading'">
+          重新檢查
+        </button>
+      </header>
+
+      @switch (state()) {
+        @case ('loading') {
+          <p class="status loading"><span class="dot"></span>檢查中</p>
+        }
+        @case ('connected') {
+          @if (health(); as h) {
+            <p class="status ok"><span class="dot"></span>已連線</p>
+            <dl>
+              <dt>服務</dt>
+              <dd>{{ h.application }}</dd>
+              <dt>版本</dt>
+              <dd class="num">{{ h.version }}</dd>
+              <dt>訊息</dt>
+              <dd>{{ h.message }}</dd>
+              <dt>伺服器時間</dt>
+              <dd class="num">{{ h.timestamp | date: 'yyyy-MM-dd HH:mm:ss' }}</dd>
+            </dl>
+          }
+        }
+        @case ('error') {
+          <p class="status error"><span class="dot"></span>連線失敗</p>
+          <p class="hint">{{ errorMessage() }}</p>
+        }
+      }
+    </section>
+
+    @if (auth.isAdmin()) {
+      <section class="card" aria-labelledby="db-title">
+        <header class="card-header">
+          <h2 id="db-title">資料庫連線</h2>
+          <button type="button" (click)="checkDatabase()" [disabled]="dbState() === 'loading'">
+            重新檢查
+          </button>
+        </header>
+
+        @switch (dbState()) {
+          @case ('loading') {
+            <p class="status loading"><span class="dot"></span>檢查中</p>
+            <p class="hint">資料庫閒置時會休眠，第一次連線可能需要幾秒。</p>
+          }
+          @case ('connected') {
+            @if (dbHealth(); as d) {
+              <p class="status ok"><span class="dot"></span>已連線</p>
+              <dl>
+                <dt>資料庫</dt>
+                <dd>{{ d.database }}</dd>
+                <dt>回應時間</dt>
+                <dd class="num">{{ d.latencyMs }} ms</dd>
+                <dt>訊息</dt>
+                <dd>{{ d.message }}</dd>
+                <dt>檢查時間</dt>
+                <dd class="num">{{ d.timestamp | date: 'yyyy-MM-dd HH:mm:ss' }}</dd>
+              </dl>
+            }
+          }
+          @case ('error') {
+            <p class="status error"><span class="dot"></span>連線失敗</p>
+            <p class="hint">{{ dbErrorMessage() }}</p>
+          }
+        }
+      </section>
+    }
+  }
+</div>

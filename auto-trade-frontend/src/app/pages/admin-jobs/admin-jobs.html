@@ -1,0 +1,128 @@
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+<section class="panel">
+  <header class="panel-head">
+    <h2>資料狀態</h2>
+    <span class="refresh">
+      @if (refreshedAt(); as t) {
+        <small class="muted">已更新 {{ t | date: 'HH:mm:ss' }}</small>
+      }
+      <button type="button" class="ghost" [disabled]="refreshing()" (click)="refresh()">
+        {{ refreshing() ? '整理中…' : '重新整理' }}
+      </button>
+    </span>
+  </header>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>資料</th>
+          <th class="num">筆數</th>
+          <th>最早</th>
+          <th>最新</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of status(); track s.dataset) {
+          <tr>
+            <td>{{ datasetLabels[s.dataset] ?? s.dataset }}</td>
+            <td class="num">{{ s.row_count | number }}</td>
+            <td class="date">{{ s.first_date ?? '—' }}</td>
+            <td class="date">{{ s.last_date ?? '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">資料來源：FinMind（使用管理員的 token），只有管理員看得到。</p>
+</section>
+
+<ul class="jobs">
+  @for (job of jobs(); track job.key) {
+    <li class="job" [class.disabled]="!job.enabled">
+      <div class="job-main">
+        <div class="title-row">
+          <h3>{{ job.name }}</h3>
+          @if (job.running) {
+            <span class="pill running">{{
+              job.lastRun?.status === 'QUEUED' ? '排隊中' : '執行中'
+            }}</span>
+          } @else if (job.lastRun) {
+            <span
+              class="pill"
+              [class.ok]="job.lastRun.status === 'SUCCESS'"
+              [class.fail]="job.lastRun.status === 'FAILED'"
+            >
+              上次{{ job.lastRun.status === 'SUCCESS' ? '成功' : '失敗' }}
+            </span>
+          }
+        </div>
+        <p class="desc">{{ job.description }}</p>
+
+        <dl>
+          <dt>排程</dt>
+          <dd>
+            @if (editingKey() === job.key) {
+              <span class="edit">
+                <input [(ngModel)]="cronDraft" aria-label="排程時間" spellcheck="false" />
+                <button type="button" class="ghost small" (click)="saveCron(job)">儲存</button>
+                <button type="button" class="ghost small" (click)="editingKey.set(null)">
+                  取消
+                </button>
+              </span>
+              <span class="cron-help"
+                >格式：秒 分 時 日 月 星期，例如 <code>0 40 21 * * MON-FRI</code>；<code>-</code>
+                代表只能手動執行</span
+              >
+            } @else {
+              {{ describeCron(job.cron) }}
+              @if (job.cronEditable) {
+                <button type="button" class="link" (click)="startEdit(job)">修改</button>
+              } @else if (job.cron !== '-') {
+                <span class="cron-help">由 GitHub Actions 執行，可能晚幾分鐘</span>
+              }
+            }
+          </dd>
+          <dt>下次執行</dt>
+          <dd class="num">
+            {{ job.enabled && job.nextRunAt ? (job.nextRunAt | date: 'MM-dd HH:mm') : '—' }}
+          </dd>
+          <dt>上次執行</dt>
+          <dd class="num">
+            @if (job.lastRun) {
+              {{ job.lastRun.startedAt | date: 'MM-dd HH:mm' }}
+              <a routerLink="/schedules/history" [queryParams]="{ job: job.key }">看紀錄</a>
+            } @else {
+              尚未執行
+            }
+          </dd>
+        </dl>
+      </div>
+
+      <div class="job-actions">
+        <button
+          type="button"
+          class="primary"
+          [disabled]="job.running || starting() === job.key"
+          (click)="run(job)"
+        >
+          {{
+            starting() === job.key
+              ? '送出中…'
+              : job.running
+                ? '執行中…'
+                : confirmKey() === job.key
+                  ? '確定執行？（約 1 分鐘後開始）'
+                  : '立即執行'
+          }}
+        </button>
+        <label class="switch">
+          <input type="checkbox" [checked]="job.enabled" (change)="toggle(job)" />
+          <span>{{ job.enabled ? '已啟用' : '已停用' }}</span>
+        </label>
+      </div>
+    </li>
+  }
+</ul>

@@ -1,0 +1,219 @@
+<div class="notice">
+  AI 分析師自己管的模擬帳戶（影子帳戶）：開戶那天複製你當時的一般持股與可投入現金，之後完全照 AI 的判斷操作；你改預算（例如年終加錢）時同一天同步入金。
+  AI 在每份報告下單，隔一個交易日依實際行情撮合（限價碰到才成交、扣手續費與證交稅、不自動停損停利），除權息自動入帳。
+  報酬率用時間加權（中途入金不算賺），跟「同樣的錢全部買 0050」和你自己的帳戶（一般持股＋可投入，不含定期定額）比。這裡的錢都是假的。
+</div>
+
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+} @else if (!data()) {
+  <p class="loading">載入中…</p>
+} @else if (data()!.opened === false) {
+  <section class="card">
+    <h2>還沒開戶</h2>
+    <p class="muted">
+      AI 帳戶會在下一次盤後報告（週一～五 22:00）自動開戶，從那天的收盤開始跟 0050 比；AI 在同一份報告下第一批單，下一個交易日撮合。
+    </p>
+  </section>
+} @else {
+  @let d = data()!;
+  <section class="card">
+    <div class="stats">
+      <div>
+        <span class="label">總資產</span>
+        <span class="big num">{{ money(d.total) }}</span>
+      </div>
+      <div>
+        <span class="label">報酬率</span>
+        <b class="num" [class]="f.trend(d.returnPct)">{{ f.pct(d.returnPct) }}</b>
+      </div>
+      <div>
+        <span class="label">{{ d.benchmark.stockId }}</span>
+        <b class="num" [class]="f.trend(d.benchmark.returnPct)">{{ f.pct(d.benchmark.returnPct) }}</b>
+      </div>
+      @if (excess() !== null) {
+        <div>
+          <span class="label">{{ excess()! >= 0 ? '贏' : '輸' }} 0050</span>
+          <b class="num">{{ Math.abs(excess()!).toFixed(2) }} 個百分點</b>
+        </div>
+      }
+      @if (d.mirror && d.owner) {
+        <div>
+          <span class="label">你的帳戶</span>
+          <b class="num" [class]="f.trend(d.owner.returnPct)">{{ f.pct(d.owner.returnPct) }}</b>
+        </div>
+      }
+      @if (vsOwner() !== null) {
+        <div>
+          <span class="label">AI {{ vsOwner()! >= 0 ? '贏' : '輸' }}你</span>
+          <b class="num">{{ Math.abs(vsOwner()!).toFixed(2) }} 個百分點</b>
+        </div>
+      }
+    </div>
+    <p class="muted small">
+      現金 <span class="num">{{ money(d.cash) }}</span> ・ 持股市值 <span class="num">{{ money(d.marketValue) }}</span> ・
+      {{ d.startDate }} 開戶{{ d.mirror ? '（複製你當時的持股）' : '' }}，起始資產 <span class="num">{{ money(d.startCash) }}</span>
+    </p>
+    @if (curve().length > 1) {
+      <app-compare-chart
+        [points]="curve()"
+        labelA="AI 帳戶"
+        [labelB]="d.benchmark.stockId"
+        [labelC]="d.mirror ? '你的帳戶' : null"
+        [height]="200"
+        [format]="pctFormat"
+      />
+    } @else {
+      <p class="muted">每天收盤結算後會畫出報酬率走勢。</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>持股</h2>
+    @if (!d.holdings.length) {
+      <p class="muted">目前全部是現金。</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>股票</th>
+              <th>股數</th>
+              <th>均價</th>
+              <th>收盤</th>
+              <th>市值</th>
+              <th>損益</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of d.holdings; track h.stockId) {
+              <tr>
+                <td>{{ label(h.stockId, h.name) }}</td>
+                <td class="num">{{ h.shares.toLocaleString('zh-TW') }}</td>
+                <td class="num">{{ f.price(h.avgCost) }}</td>
+                <td class="num">{{ f.price(h.close) }}</td>
+                <td class="num">{{ money(h.value) }}</td>
+                <td class="num" [class]="f.trend(h.pnl)">
+                  {{ h.pnl === undefined ? '—' : f.signed(h.pnl) }}
+                  <small>{{ f.pct(h.pnlPct) }}</small>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <h2>分批計畫</h2>
+    @if (!d.plans?.length) {
+      <p class="muted">目前沒有進行中的計畫。</p>
+    } @else {
+      @for (p of d.plans!; track p.stockId) {
+        <div class="plan-item">
+          <b>{{ p.stockId }}</b>
+          <app-plan-steps [plan]="p" [fallbackPrice]="closeOf(p.stockId)" />
+        </div>
+      }
+    }
+  </section>
+
+  <section class="card">
+    <h2>等待成交的掛單</h2>
+    @if (!d.openOrders.length) {
+      <p class="muted">沒有掛單。</p>
+    } @else {
+      <ul class="orders">
+        @for (o of d.openOrders; track o.id) {
+          <li>
+            <div class="head">
+              <b>{{ label(o.stockId, o.name) }}</b>
+              <span class="tag" [class.buy]="o.side === 'BUY'">{{ o.side === 'BUY' ? '買' : '賣' }}</span>
+              <span class="num">{{ orderPrice(o) }} × {{ o.shares.toLocaleString('zh-TW') }} 股</span>
+              <small class="muted">{{ o.baseDate }} 報告下的單，下一個交易日有效</small>
+            </div>
+            @if (o.reason) {
+              <p class="why">{{ o.reason }}</p>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="card">
+    <h2>最近的成交紀錄</h2>
+    @if (!d.recentOrders.length) {
+      <p class="muted">還沒有成交或作廢的單。</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>股票</th>
+              <th>買賣</th>
+              <th>掛單</th>
+              <th>結果</th>
+              <th>金額</th>
+              <th>費用</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (o of d.recentOrders; track o.id) {
+              <tr>
+                <td class="num">{{ o.tradeDate ?? '—' }}</td>
+                <td>{{ label(o.stockId, o.name) }}</td>
+                <td>{{ o.side === 'BUY' ? '買' : '賣' }}</td>
+                <td class="num">{{ orderPrice(o) }} × {{ o.shares.toLocaleString('zh-TW') }}</td>
+                <td>
+                  @if (o.status === 'FILLED') {
+                    <span class="num">成交 {{ f.price(o.fillPrice) }}</span>
+                  } @else {
+                    <span class="muted">{{ statuses[o.status] }}{{ o.note ? '：' + o.note : '' }}</span>
+                  }
+                </td>
+                <td class="num">{{ money(o.amount) }}</td>
+                <td class="num">{{ o.status === 'FILLED' ? money((o.fee ?? 0) + (o.tax ?? 0)) : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <p class="muted small">
+      下單理由寫在<a routerLink="/analyst/reports">研究報告</a>的「AI 帳戶」段落。
+    </p>
+  </section>
+
+  <section class="card danger-zone">
+    <h2>重設 AI 帳戶</h2>
+    <p class="muted small">
+      清空 AI 帳戶的持股、交易紀錄、掛單、分批計畫與每日總資產，從最新交易日重新開始：複製你現在的一般持股（股數、成本）與可投入現金（不含定期定額），
+      0050 對照與你自己帳戶的比較也從那天重算。你沒有預算也沒有持股時，改用 30 萬現金開始。
+    </p>
+    <button type="button" class="danger-btn" (click)="askReset()">重設 AI 帳戶</button>
+  </section>
+}
+
+@if (confirming()) {
+  <div class="modal-backdrop" (click)="confirming.set(false)"></div>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-desc">
+    <h2 id="reset-title">確定要重設 AI 帳戶？</h2>
+    <p id="reset-desc">
+      <b>這個動作無法復原。</b>AI 帳戶的持股、交易紀錄、等待成交的掛單、分批計畫和每日總資產會全部刪除，從最新交易日複製你現在的一般持股與可投入現金重新開始。
+      請先確認「我的」頁的持股與預算是最新的。
+    </p>
+    <p class="muted small">研究報告本身不會刪除。</p>
+    @if (resetError()) {
+      <p class="error">● {{ resetError() }}</p>
+    }
+    <div class="modal-actions">
+      <button type="button" class="ghost-btn" (click)="confirming.set(false)" [disabled]="resetting()">取消</button>
+      <button type="button" class="danger-btn" (click)="doReset()" [disabled]="resetting()">
+        {{ resetting() ? '重設中…' : '確定重設' }}
+      </button>
+    </div>
+  </div>
+}

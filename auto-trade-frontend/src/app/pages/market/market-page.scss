@@ -1,0 +1,698 @@
+:host {
+  display: block;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+
+  button {
+    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    cursor: pointer;
+
+    &.on {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+  }
+}
+
+.seg.small {
+  margin-bottom: 10px;
+
+  button {
+    padding: 4px 12px;
+    font-size: 0.8125rem;
+  }
+}
+
+.source {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.card {
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .hint {
+    margin: 2px 0 12px;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 22px;
+  margin-bottom: 14px;
+
+  .big {
+    font-size: 1.75rem;
+    font-weight: 700;
+  }
+
+  .label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+
+  th,
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  th {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.up {
+  color: var(--price-up);
+}
+
+.down {
+  color: var(--price-down);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.notice {
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+
+  a {
+    color: var(--accent);
+  }
+}
+
+.error {
+  color: var(--danger);
+}
+
+.loading {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.attribution {
+  margin-top: 18px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+
+  a {
+    color: inherit;
+  }
+}
+
+@media (max-width: 720px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats .big {
+    font-size: 1.4rem;
+  }
+}
+
+.stock-input {
+  width: 200px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+}
+
+.primary {
+  padding: 7px 16px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 16px;
+  font-size: 0.8125rem;
+}
+
+.chip {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 0.8125rem;
+
+  h2 {
+    font-size: 1.125rem;
+  }
+}
+
+.sum td {
+  font-weight: 600;
+  border-bottom: none;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 0.875rem;
+
+  dt {
+    color: var(--text-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.notice + .card,
+.notice {
+  margin-bottom: 16px;
+}
+
+// ---------------------------------------------------------------- 技術分析
+
+.badge {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+
+  &.bull {
+    border-color: var(--price-up);
+    color: var(--price-up);
+  }
+
+  &.bear {
+    border-color: var(--price-down);
+    color: var(--price-down);
+  }
+}
+
+.checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+
+  li {
+    display: grid;
+    grid-template-columns: 20px 1fr auto;
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  .mark {
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .pass .mark {
+    color: var(--price-up);
+  }
+
+  .fail .mark {
+    color: var(--price-down);
+  }
+
+  .detail {
+    font-size: 0.75rem;
+  }
+}
+
+tr.now td {
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.kv.atr {
+  margin-top: 14px;
+}
+
+.range-bar {
+  position: relative;
+  height: 18px;
+  margin: 8px 0 6px;
+  border-radius: 4px;
+  background: var(--raised);
+
+  span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+  }
+
+  .outer {
+    top: 6px;
+    bottom: 6px;
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 3px;
+  }
+
+  .inner {
+    top: 3px;
+    bottom: 3px;
+    background: color-mix(in srgb, var(--accent) 70%, transparent);
+    border-radius: 3px;
+  }
+
+  .mid {
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text);
+  }
+
+  .zero {
+    width: 0;
+    border-left: 1px dashed var(--text-muted);
+  }
+}
+
+.range-note {
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
+
+  b {
+    color: var(--text);
+  }
+}
+
+// ---------------------------------------------------------------- 版面
+// 12 欄格線。寬螢幕：主圖 8 欄 + 右側欄 4 欄；明細列 7 : 5。
+// 同一列的卡片等高（stretch），右側欄最後一張卡片撐滿，底邊跟主圖對齊。
+// 視窗變窄時依序退成上下排列，不硬擠。
+
+.layout {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+
+  & + .layout {
+    margin-top: 16px;
+  }
+
+  > * {
+    grid-column: span 12;
+  }
+
+  > .main {
+    grid-column: span 8;
+  }
+
+  > .side {
+    grid-column: span 4;
+  }
+
+  > .wide {
+    grid-column: span 7;
+  }
+
+  > .narrow {
+    grid-column: span 5;
+  }
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+
+  > .card:last-child {
+    flex: 1;
+  }
+}
+
+// 主圖 8 : 4 需要夠寬，否則右側欄太窄；改成主圖滿版、右側欄並排在下面
+@media (max-width: 1439px) {
+  .layout > .main,
+  .layout > .side {
+    grid-column: span 12;
+  }
+
+  .layout > .side.rail {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    align-items: start;
+  }
+}
+
+// 明細 7 : 5 在中等寬度還放得下；再窄就上下排
+@media (max-width: 1099px) {
+  .layout > .wide,
+  .layout > .narrow {
+    grid-column: span 12;
+  }
+}
+
+.summary {
+  margin: 0;
+  font-size: 0.875rem;
+
+  .group {
+    margin: 14px 0 6px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .row:last-child {
+    border-bottom: none;
+  }
+
+  dt {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.more {
+  margin-top: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.new-high {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid #c98500;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  color: #c98500;
+  white-space: nowrap;
+}
+
+.streak {
+  margin-left: 8px;
+  font-size: 0.75rem;
+}
+
+// 圖下方的摘要：寬的時候排成兩欄
+.summary.inline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  column-gap: 24px;
+  margin-top: 10px;
+}
+
+// ---------------------------------------------------------------- 警示
+
+.dir {
+  display: inline-block;
+  width: 1.1em;
+  font-size: 0.75rem;
+}
+
+.signal-table {
+  tr.base td {
+    color: var(--text-muted);
+    background: var(--raised);
+  }
+}
+
+.verdict {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+
+  &.good {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  &.bad {
+    border-style: dashed;
+    color: var(--text-muted);
+  }
+
+  &.flat,
+  &.few {
+    color: var(--text-muted);
+  }
+}
+
+.alerts,
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.alerts li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  b {
+    margin-right: 8px;
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 0.75rem;
+  }
+}
+
+.notes li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.timeline-wrap {
+  overflow-x: auto;
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 28px;
+  align-items: center;
+  row-gap: 2px;
+  min-width: 640px;
+  font-size: 0.8125rem;
+
+  .t-name {
+    white-space: nowrap;
+    color: var(--text-muted);
+  }
+
+  .t-count {
+    text-align: right;
+    font-size: 0.75rem;
+  }
+}
+
+.t-cells {
+  display: flex;
+  height: 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+
+.t-cell {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  cursor: default;
+}
+
+.t-axis {
+  height: 18px;
+  border-bottom: none;
+
+  .t-cell {
+    justify-content: flex-start;
+    overflow: visible;
+  }
+
+  small {
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+}
+
+// ---------------------------------------------------------------- 選股清單
+
+.screen-table {
+  // 股票名稱靠左比較好讀
+  th:nth-child(3),
+  td:nth-child(3) {
+    text-align: left;
+  }
+
+  th.sortable {
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+
+  td a {
+    color: var(--text);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+
+  .market {
+    margin-left: 6px;
+    font-size: 0.75rem;
+  }
+
+  tr.group-start td {
+    border-top: 2px solid var(--line);
+  }
+}
+
+h2.sub {
+  margin-top: 20px;
+  font-size: 0.9375rem;
+}

@@ -1,0 +1,115 @@
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+}
+@if (message()) {
+  <p class="ok">✓ {{ message() }}</p>
+}
+
+@if (!status()) {
+  @if (!error()) {
+    <p class="loading">載入中…</p>
+  }
+} @else {
+  @let s = status()!;
+  @if (!s.enabled) {
+    <section class="card">
+      <h2>推播還沒開啟</h2>
+      @if (auth.isAdmin()) {
+        <p class="lead">
+          伺服器還沒有推播金鑰（VAPID）。按下面的按鈕在這個瀏覽器產生一組（只在你的瀏覽器裡產生，不會送出），
+          再到 Render › auto-trade-backend › Environment 新增兩個變數，存檔後等重新部署完成。
+        </p>
+        <button type="button" class="primary" (click)="makeKeys()">產生推播金鑰</button>
+        @if (keys(); as k) {
+          <div class="key">
+            <label for="vapid-public">APP_PUSH_VAPID_PUBLIC_KEY</label>
+            <div class="input-row">
+              <input id="vapid-public" type="text" readonly [value]="k.publicKey" />
+              <button type="button" class="ghost" (click)="copy(k.publicKey)">複製</button>
+            </div>
+          </div>
+          <div class="key">
+            <label for="vapid-private">APP_PUSH_VAPID_PRIVATE_KEY（私鑰，不要給別人）</label>
+            <div class="input-row">
+              <input id="vapid-private" type="text" readonly [value]="k.privateKey" />
+              <button type="button" class="ghost" (click)="copy(k.privateKey)">複製</button>
+            </div>
+          </div>
+          <p class="hint">
+            兩個都要填，而且要是同一次產生的（重新按會產生新的一組）。之後如果更換金鑰，所有裝置都要重新開啟通知。
+          </p>
+        }
+      } @else {
+        <p class="lead">管理員還沒開啟推播功能。</p>
+      }
+    </section>
+  } @else {
+    <section class="card">
+      <h2>這台裝置</h2>
+      @if (!supported) {
+        @if (pwa.isIos && !pwa.installed()) {
+          <p class="lead">
+            iPhone／iPad 要先把網站加入主畫面才能收通知：用 Safari 打開網站 → 分享 →「加入主畫面」，
+            再從主畫面的圖示打開，回到這頁開啟通知（需要 iOS 16.4 以上）。
+          </p>
+        } @else {
+          <p class="lead">這個瀏覽器不支援推播通知。</p>
+        }
+      } @else if (s.subscribed) {
+        <p class="lead">✓ 已開啟通知。</p>
+        <div class="actions">
+          <button type="button" class="primary" (click)="test()">送測試通知</button>
+          <button type="button" class="ghost" [disabled]="busy()" (click)="disable()">
+            關閉這台裝置的通知
+          </button>
+        </div>
+      } @else {
+        <p class="lead">
+          開啟後，瀏覽器會詢問是否允許通知，請按「允許」。每台手機、電腦要各自開啟。
+        </p>
+        @if (permission() === 'denied') {
+          <p class="error">通知權限目前是「封鎖」，請先到瀏覽器或手機設定裡允許這個網站。</p>
+        }
+        <button type="button" class="primary" [disabled]="busy()" (click)="enable()">
+          開啟這台裝置的通知
+        </button>
+      }
+    </section>
+
+    <section class="card">
+      <h2>要收哪些通知</h2>
+      @if (auth.isAdmin()) {
+        <label class="check"
+          ><input type="checkbox" [(ngModel)]="prefs.jobDone" /> 手動執行的排程跑完</label
+        >
+        <label class="check"
+          ><input type="checkbox" [(ngModel)]="prefs.jobFailed" /> 排程失敗（含定時排程）</label
+        >
+        <label class="check"
+          ><input type="checkbox" [(ngModel)]="prefs.aiReport" /> AI 報告產生（盤後、盤前）</label
+        >
+      }
+      <label class="check"
+        ><input type="checkbox" [(ngModel)]="prefs.siteUpdate" /> 網站有新版本</label
+      >
+      <button type="button" class="primary" (click)="savePrefs()">儲存</button>
+    </section>
+
+    @if (s.devices.length) {
+      <section class="card">
+        <h2>已開啟通知的裝置</h2>
+        <ul class="devices">
+          @for (d of s.devices; track $index) {
+            <li>
+              {{ d.device || '裝置' }}
+              <small class="muted"
+                >開啟於 {{ d.createdAt | date: 'yyyy-MM-dd'
+                }}{{ d.lastSuccessAt ? '・最近送達 ' + (d.lastSuccessAt | date: 'MM-dd HH:mm') : '' }}</small
+              >
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+}

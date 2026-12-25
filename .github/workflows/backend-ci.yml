@@ -1,0 +1,87 @@
+name: Backend CI
+
+# 不接 pull request 觸發
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'auto-trade-backend/**'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: auto-trade-backend
+
+    # 測試用的 PostgreSQL（只存在於這次 CI 執行期間）
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: auto_trade
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d auto_trade"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/auto_trade
+      SPRING_DATASOURCE_USERNAME: ci
+      SPRING_DATASOURCE_PASSWORD: ci
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 要跟上一個 commit 比，看 Dockerfile／pom.xml 有沒有改
+          fetch-depth: 2
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: auto-trade-backend/pom.xml
+
+      - name: Build & test
+        run: mvn -B verify
+
+      # 測試失敗時，把失敗的測試與原因寫成 annotation，不用打開完整紀錄也能在執行摘要看到
+      - name: Report test failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          n = 0
+          for f in glob.glob('target/surefire-reports/TEST-*.xml') + glob.glob('target/failsafe-reports/TEST-*.xml'):
+              for case in ET.parse(f).getroot().iter('testcase'):
+                  for kind in ('failure', 'error'):
+                      e = case.find(kind)
+                      if e is None:
+                          continue
+                      msg = (e.get('message') or (e.text or '')).strip().replace('%', '%25').replace('\r', '').replace('\n', '%0A')[:900]
+                      print(f"::error title={case.get('classname', '').split('.')[-1]}.{case.get('name')}::{msg}")
+                      n += 1
+          print(f'{n} failing tests')
+          PY
+
+      # 確認 Render 用的 Dockerfile 能正常建置。這一步要 7 分多鐘（容器裡從頭下載套件、編譯），
+      # GitHub Actions 按分鐘收費，所以只有 Dockerfile 或 pom.xml 有改時才跑（Render 部署時自己也會建置）
+      - name: Docker build
+        run: |
+          if git diff --quiet HEAD~1 HEAD -- Dockerfile pom.xml 2>/dev/null; then
+            echo "Dockerfile、pom.xml 沒改，略過（Render 部署時會建置）"
+          else
+            docker build -t auto-trade-backend .
+            # 執行用的 JRE 版本（安全更新有沒有進去）
+            docker run --rm --entrypoint java auto-trade-backend -version
+          fi

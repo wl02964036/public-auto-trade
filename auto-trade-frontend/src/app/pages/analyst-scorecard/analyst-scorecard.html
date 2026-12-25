@@ -1,0 +1,314 @@
+<div class="notice">
+  AI 的判斷在期滿（5／10／20 個交易日）後用實際股價計分：買進看有沒有成交、先碰停利（對）還是停損（錯）；賣出／避開看之後有沒有跌。
+  勝率 = 對 ÷（對＋錯），持平與沒成交另外算。同一檔連續講同一個判斷（例如每份報告都說賣出、同一批補倉每天換價重掛）只算第一次。<b>已定輸贏少於 {{ min() }} 筆的數字只是參考</b>，不能下結論。
+</div>
+
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+} @else if (!data()) {
+  <p class="loading">載入中…</p>
+} @else {
+  @let c = data()!.calls;
+  @let s = data()!.sim;
+
+  <!-- 總覽 -->
+  <section class="card">
+    <h2>判斷成績</h2>
+    <div class="tiles">
+      <div class="tile">
+        <span class="label">勝率</span>
+        <b class="big num">{{ rate(c.total) }}</b>
+        <small class="muted">對 {{ c.total.win }}・錯 {{ c.total.loss }}</small>
+      </div>
+      <div class="tile">
+        <span class="label">跑贏 0050</span>
+        <b class="big num">{{ relRate(c.total) }}</b>
+        <small class="muted"
+          >贏 {{ c.total.relWin ?? 0 }}・輸 {{ c.total.relLoss ?? 0 }}・5 日平均多
+          <span [class]="f.trend(c.total.avgExcess5d)">{{ f.pct(c.total.avgExcess5d) }}</span></small
+        >
+      </div>
+      <div class="tile">
+        <span class="label">已定輸贏</span>
+        <b class="big num">{{ c.total.decided }}</b>
+        <small class="muted">持平 {{ c.total.flat }}・未成交 {{ c.total.unfilled }}</small>
+      </div>
+      <div class="tile">
+        <span class="label">期間內</span>
+        <b class="big num">{{ c.total.pending }}</b>
+        <small class="muted">還在等結果</small>
+      </div>
+      <div class="tile">
+        <span class="label">平均交易報酬</span>
+        <b class="big num" [class]="f.trend(c.total.avgTradeRet)">{{ f.pct(c.total.avgTradeRet) }}</b>
+        <small class="muted">有成交的買進</small>
+      </div>
+    </div>
+    @if (few(c.total)) {
+      <p class="hint warn">
+        目前只有 {{ c.total.win + c.total.loss }} 筆定出對錯，樣本太少；至少累積 {{ min() }} 筆、最好 30 筆以上再看勝率。
+      </p>
+    }
+  </section>
+
+  <!-- 信心有沒有意義 -->
+  <section class="card">
+    <h2>信心準不準</h2>
+    <p class="hint muted">信心 4～5 的勝率要明顯高於 1～2，AI 給的信心才有參考價值。</p>
+    <ul class="bars">
+      @for (r of confidence(); track r.key) {
+        <li [class.few]="few(r)">
+          <span class="bar-label">信心 {{ r.key }}</span>
+          <span class="bar"><span [style.width.%]="barWidth(r)"></span></span>
+          <span class="num bar-value">{{ rate(r) }}</span>
+          <small class="muted num">{{ r.win + r.loss }} 筆</small>
+        </li>
+      }
+    </ul>
+    @let cal = calibration();
+    <p class="small">
+      @if (cal.hi !== null && cal.lo !== null) {
+        信心高（4～5）勝率 <b class="num">{{ cal.hi.toFixed(0) }}%</b>（{{ cal.hiN }} 筆），信心低（1～2）
+        <b class="num">{{ cal.lo.toFixed(0) }}%</b>（{{ cal.loN }} 筆）。
+        @if (cal.hiN < min() || cal.loN < min()) {
+          <span class="muted">樣本還不夠，先別下結論。</span>
+        } @else if (cal.hi - cal.lo >= 10) {
+          <span class="up">信心高的比較準，信心有意義。</span>
+        } @else {
+          <span class="warn">信心高低的勝率差不多，信心目前沒什麼參考價值。</span>
+        }
+      } @else {
+        <span class="muted">信心高或低的判斷還沒有定出輸贏的，等樣本累積。</span>
+      }
+    </p>
+  </section>
+
+  <!-- 依動作、種類 -->
+  <section class="card">
+    <h2>依動作與報告種類</h2>
+    <div class="table-wrap">
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th>分類</th>
+            <th>勝率</th>
+            <th>跑贏 0050</th>
+            <th>對</th>
+            <th>錯</th>
+            <th>持平</th>
+            <th>未成交</th>
+            <th>期間內</th>
+            <th>平均交易報酬</th>
+            <th>20 日平均漲跌</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of c.byAction; track r.key) {
+            <tr [class.few]="few(r)">
+              <td>{{ actionLabel(r.key) }}</td>
+              <td class="num">{{ rate(r) }}</td>
+              <td class="num">{{ relRate(r) }}</td>
+              <td class="num">{{ r.win }}</td>
+              <td class="num">{{ r.loss }}</td>
+              <td class="num">{{ r.flat }}</td>
+              <td class="num">{{ r.unfilled }}</td>
+              <td class="num muted">{{ r.pending }}</td>
+              <td class="num" [class]="f.trend(r.avgTradeRet)">{{ f.pct(r.avgTradeRet) }}</td>
+              <td class="num" [class]="f.trend(r.avgRet20d)">{{ f.pct(r.avgRet20d) }}</td>
+            </tr>
+          }
+          <tr class="group-start" [class.few]="few(c.picks)">
+            <td>每日選股</td>
+            <td class="num">{{ rate(c.picks) }}</td>
+            <td class="num">{{ relRate(c.picks) }}</td>
+            <td class="num">{{ c.picks.win }}</td>
+            <td class="num">{{ c.picks.loss }}</td>
+            <td class="num">{{ c.picks.flat }}</td>
+            <td class="num">{{ c.picks.unfilled }}</td>
+            <td class="num muted">{{ c.picks.pending }}</td>
+            <td class="num" [class]="f.trend(c.picks.avgTradeRet)">{{ f.pct(c.picks.avgTradeRet) }}</td>
+            <td class="num" [class]="f.trend(c.picks.avgRet20d)">{{ f.pct(c.picks.avgRet20d) }}</td>
+          </tr>
+          @for (r of c.byKind; track r.key) {
+            <tr [class.group-start]="$first" [class.few]="few(r)">
+              <td>{{ kindLabel(r.key) }}報告</td>
+              <td class="num">{{ rate(r) }}</td>
+              <td class="num">{{ relRate(r) }}</td>
+              <td class="num">{{ r.win }}</td>
+              <td class="num">{{ r.loss }}</td>
+              <td class="num">{{ r.flat }}</td>
+              <td class="num">{{ r.unfilled }}</td>
+              <td class="num muted">{{ r.pending }}</td>
+              <td class="num" [class]="f.trend(r.avgTradeRet)">{{ f.pct(r.avgTradeRet) }}</td>
+              <td class="num" [class]="f.trend(r.avgRet20d)">{{ f.pct(r.avgRet20d) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="hint muted small">灰色的列是樣本少於 {{ min() }} 筆，只當參考。續抱算對錯：漲超過 1% 算對、跌超過 3% 算錯。
+      「跑贏 0050」扣掉大盤漲跌：買進、續抱比同期 0050 多 1 個百分點以上算對；賣出、減碼是之後比 0050 弱 1 個百分點以上算對（0050 本身不算）。大盤大漲大跌時看這欄，才分得出是大盤拖累還是選股本身。</p>
+  </section>
+
+  <!-- 長期評分（只給管理員看，AI 看不到） -->
+  @if (data()!.longTerm; as lt) {
+    <section class="card">
+      <h2>長期評分 <small class="muted">只給你看</small></h2>
+      <p class="hint muted">
+        核心（0050 這類 ETF）是長期持有，用 5～20 天評分不公平，這裡另外看約 3 個月（60 個交易日）與約 6 個月（120 個交易日）後的漲跌，已還原除權息。
+        <b>AI 看不到這一欄</b>（資料包與週報都沒有），影子帳戶比賽結束後再決定要不要給它看。
+      </p>
+      <div class="table-wrap">
+        <table class="score-table">
+          <thead>
+            <tr>
+              <th>期間</th>
+              <th>分類</th>
+              <th>勝率</th>
+              <th>跑贏 0050</th>
+              <th>對</th>
+              <th>錯</th>
+              <th>持平</th>
+              <th>還在等</th>
+              <th>平均漲跌</th>
+              <th>比 0050 多</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of lt.horizons; track h.days) {
+              @for (g of h.groups; track g.key) {
+                <tr [class.group-start]="$first" [class.few]="g.win + g.loss < min()">
+                  <td>{{ $first ? horizonLabel(h.days) : '' }}</td>
+                  <td>{{ groupLabel(g.key) }}</td>
+                  <td class="num">{{ pctRate(g.winRate) }}</td>
+                  <td class="num">{{ pctRate(g.relWinRate) }}</td>
+                  <td class="num">{{ g.win }}</td>
+                  <td class="num">{{ g.loss }}</td>
+                  <td class="num">{{ g.flat }}</td>
+                  <td class="num muted">{{ g.pending }}</td>
+                  <td class="num" [class]="f.trend(g.avgRet)">{{ f.pct(g.avgRet) }}</td>
+                  <td class="num" [class]="f.trend(g.avgExcess)">{{ f.pct(g.avgExcess) }}</td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint muted small">
+        同一檔連續相同的判斷只算第一次。買進、加碼、續抱之後漲超過 1% 算對、跌超過 1% 算錯；賣出、減碼反過來。0050 本身不跟自己比。
+        判斷從 10 月才開始，約 3 個月的結果要到 2027 年 1 月中以後才會陸續出現。
+      </p>
+    </section>
+  }
+
+  <!-- AI 帳戶 vs 0050 -->
+  <section class="card">
+    <div class="row-between">
+      <h2>AI 帳戶 vs 0050</h2>
+      <a class="more" routerLink="/analyst/sim">看帳戶 →</a>
+    </div>
+    @if (!s.opened) {
+      <p class="muted">AI 帳戶還沒開戶。</p>
+    } @else {
+      <div class="tiles">
+        <div class="tile">
+          <span class="label">AI 帳戶報酬</span>
+          <b class="big num" [class]="f.trend(s.returnPct)">{{ f.pct(s.returnPct) }}</b>
+          <small class="muted">0050 {{ f.pct(s.benchmarkReturnPct) }}</small>
+        </div>
+        <div class="tile">
+          <span class="label">{{ (excess() ?? 0) >= 0 ? '贏' : '輸' }} 0050</span>
+          <b class="big num">{{ excess() === null ? '—' : Math.abs(excess()!).toFixed(2) + ' 點' }}</b>
+          <small class="muted">百分點</small>
+        </div>
+        <div class="tile">
+          <span class="label">最大回撤</span>
+          <b class="big num down">{{ f.pct(s.maxDrawdownPct) }}</b>
+          <small class="muted">0050 {{ f.pct(s.benchmarkMaxDrawdownPct) }}</small>
+        </div>
+        <div class="tile">
+          <span class="label">每天贏 0050</span>
+          <b class="big num">{{ beatPct() === null ? '—' : beatPct()!.toFixed(0) + '%' }}</b>
+          <small class="muted">{{ s.beatDays ?? 0 }} / {{ s.comparedDays ?? 0 }} 天</small>
+        </div>
+      </div>
+      <p class="small muted">
+        {{ s.startDate }} 開戶，{{ s.days }} 個交易日・買進成交 {{ s.orders?.buys ?? 0 }} 筆、賣出
+        {{ s.orders?.sells ?? 0 }} 筆、沒成交 {{ s.orders?.expired ?? 0 }} 筆・手續費與稅
+        {{ f.price(s.orders?.costs ?? 0, 0) }} 元
+      </p>
+      @if ((s.days ?? 0) < 60) {
+        <p class="hint warn">才 {{ s.days }} 個交易日，短期贏輸很多是運氣；至少看 3～6 個月，而且回撤不能比 0050 大太多。</p>
+      }
+    }
+  </section>
+
+  <!-- 每月 -->
+  @if (c.monthly.length) {
+    <section class="card">
+      <h2>每月勝率</h2>
+      <ul class="bars">
+        @for (r of c.monthly; track r.key) {
+          <li [class.few]="few(r)">
+            <span class="bar-label num">{{ r.key }}</span>
+            <span class="bar"><span [style.width.%]="barWidth(r)"></span></span>
+            <span class="num bar-value">{{ rate(r) }}</span>
+            <small class="muted num">{{ r.win + r.loss }} 筆・期間內 {{ r.pending }}</small>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!-- 最近定出輸贏 -->
+  <section class="card">
+    <h2>最近定出輸贏的判斷</h2>
+    @if (!c.recent.length) {
+      <p class="muted">還沒有判斷期滿。第一批大約在報告後 5 個交易日開始出結果。</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="score-table">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>股票</th>
+              <th>動作</th>
+              <th>信心</th>
+              <th>結果</th>
+              <th>比 0050</th>
+              <th>交易報酬</th>
+              <th>20 日</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of c.recent; track $index) {
+              <tr>
+                <td class="num">{{ r.dataDate.slice(5).replace('-', '/') }} <small class="muted">{{ kinds[r.kind] }}</small></td>
+                <td>
+                  <a routerLink="/market/stock/overview" [queryParams]="{ stock: r.stockId }"
+                    >{{ r.stockId }} {{ r.name ?? '' }}</a
+                  >{{ r.pick ? '★' : '' }}
+                </td>
+                <td>{{ actions[r.action] }}</td>
+                <td class="num">{{ r.confidence ?? '—' }}</td>
+                <td [class.up]="r.outcome === 'WIN'" [class.down]="r.outcome === 'LOSS'">
+                  {{ r.outcome === 'WIN' ? '✓ ' : r.outcome === 'LOSS' ? '✗ ' : '' }}{{ outcomes[r.outcome] }}
+                </td>
+                <td class="num" [class.up]="r.relOutcome === 'WIN'" [class.down]="r.relOutcome === 'LOSS'">
+                  @if (r.relOutcome === 'WIN' || r.relOutcome === 'LOSS' || r.relOutcome === 'FLAT') {
+                    {{ r.relOutcome === 'WIN' ? '✓' : r.relOutcome === 'LOSS' ? '✗' : '－' }}
+                    <small>{{ f.pct(excessVs0050(r.ret5d, r.benchRet5d)) }}</small>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="num" [class]="f.trend(r.tradeRet)">{{ f.pct(r.tradeRet) }}</td>
+                <td class="num" [class]="f.trend(r.ret20d)">{{ f.pct(r.ret20d) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

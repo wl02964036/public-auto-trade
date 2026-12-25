@@ -1,0 +1,12 @@
+package com.autotrade;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class AutoTradeBackendApplicationTests {
+
+    @Test
+    void contextLoads() {
+    }
+}

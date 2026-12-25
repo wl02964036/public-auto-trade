@@ -1,0 +1,22 @@
+# GitHub Actions 執行排程用（SPRING_PROFILES_ACTIVE=runner）
+# 只執行一個工作就結束：不開網頁伺服器、不跑資料庫 migration（migration 由 Render 負責）
+spring:
+  main:
+    web-application-type: none
+  datasource:
+    hikari:
+      # 建資料包時同時查好幾檔股票（app.analyst.pack-threads），連線池要比它大
+      maximum-pool-size: 8
+  flyway:
+    enabled: false
+
+app:
+  analyst:
+    pack-threads: 6
+  jobs:
+    mode: github
+    runner: github-actions
+  auth:
+    # 不開網頁伺服器，不會簽發登入憑證；只是讓設定檢查通過
+    google-client-id: runner-not-used
+    jwt-secret: runner-mode-does-not-issue-tokens-0000000000

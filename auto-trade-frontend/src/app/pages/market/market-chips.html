@@ -1,0 +1,304 @@
+<app-stock-picker (selected)="onSelect($event)" />
+<app-stock-tabs />
+
+@if (!stockId()) {
+  <div class="notice">
+    輸入股票代號查看法人累計買賣超、連買連賣、法人估算成本、外資持股比例、融資融券與借券賣出餘額。
+  </div>
+} @else {
+  <div class="layout">
+    <section class="card main">
+      <div class="title-row">
+        <h2>
+          <span class="num">{{ stockId() }}</span>
+          {{ info().data?.name ?? '' }}
+        </h2>
+        @if (info().data?.industry) {
+          <span class="muted">{{ info().data?.industry }}</span>
+        }
+      </div>
+      <p class="hint">
+        法人累計買賣超：從區間第一天開始把每天的買賣超加起來。線一路往上代表持續買進、往下代表持續賣出；灰色虛線是股價（右軸），可以對照法人買賣跟股價有沒有同方向。
+      </p>
+      <div class="seg small" role="group" aria-label="期間">
+        @for (w of windows; track w) {
+          <button type="button" [class.on]="window() === w" (click)="window.set(w)">
+            近 {{ w }} 日
+          </button>
+        }
+      </div>
+      @if (institutional().loading || bars().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (institutional().error) {
+        <p class="error">● {{ institutional().error }}</p>
+      } @else if (cumDays()) {
+        <app-combo-chart
+          [dates]="cum().dates"
+          [series]="cumSeries()"
+          [height]="320"
+          [zeroLine]="true"
+        />
+        @if (cumDays() < window()) {
+          <p class="hint muted">目前只有 {{ cumDays() }} 個交易日的資料。</p>
+        }
+      } @else {
+        <p class="muted">沒有法人資料。</p>
+      }
+    </section>
+
+    <div class="side rail">
+      <section class="card">
+        <h2>法人動向</h2>
+        <p class="hint">近 {{ cumDays() }} 個交易日累計，以及從最近一天往回數的連續買賣超</p>
+        @if (institutional().loading) {
+          <p class="loading">載入中…</p>
+        } @else if (cumDays()) {
+          <dl class="summary">
+            @for (i of flow(); track i.key) {
+              <div class="row">
+                <dt>{{ i.label }}</dt>
+                <dd>
+                  <span class="{{ f.trend(i.sum) }}">{{ f.signed(i.sum) }} 張</span>
+                  @if (i.streak.dir) {
+                    <span
+                      class="streak"
+                      [class.up]="i.streak.dir === 'buy'"
+                      [class.down]="i.streak.dir === 'sell'"
+                      >連{{ i.streak.dir === 'buy' ? '買' : '賣' }} {{ i.streak.days }} 天</span
+                    >
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <p class="muted">沒有資料。</p>
+        }
+      </section>
+
+      <section class="card">
+        <h2>法人估算成本</h2>
+        <p class="hint">
+          近
+          {{ window() }}
+          日「買超的日子」以收盤價、按買超張數加權平均。只是粗估（不知道實際成交價與之前的部位），用來看股價離法人進場價多遠。
+        </p>
+        @if (institutional().loading || bars().loading) {
+          <p class="loading">載入中…</p>
+        } @else {
+          <dl class="summary">
+            @for (i of flow(); track i.key) {
+              <div class="row">
+                <dt>{{ i.label }}</dt>
+                <dd>
+                  @if (i.cost; as c) {
+                    {{ f.price(c.cost) }}
+                    <span class="muted"
+                      >（{{ c.buyDays }} 天、{{ f.lots(c.lots * 1000) }} 張；股價
+                      <span class="{{ f.trend(i.costDist) }}">{{ f.pct(i.costDist, 1) }}</span
+                      >）</span
+                    >
+                  } @else {
+                    <span class="muted">期間內沒有買超</span>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        }
+      </section>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card wide">
+      <h2>外資持股比例</h2>
+      <p class="hint">
+        外資持有這家公司股票的比例（左軸）與股價（右軸，虛線）。比例長期往上代表外資逐步加碼，比單日買賣超更能看出趨勢。
+      </p>
+      @if (shareholding().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (shareholding().error) {
+        <p class="error">● {{ shareholding().error }}</p>
+      } @else if (holdDates().length) {
+        <app-combo-chart [dates]="holdDates()" [series]="holdSeries()" [height]="280" />
+        @if (holdSummary(); as h) {
+          <dl class="summary inline">
+            <div class="row">
+              <dt>目前（{{ h.last.date }}）</dt>
+              <dd>{{ h.last.foreignRatio.toFixed(2) }}%</dd>
+            </div>
+            <div class="row">
+              <dt>5 日變化</dt>
+              <dd class="{{ f.trend(h.d5) }}">{{ f.signed(h.d5, 2) }} 個百分點</dd>
+            </div>
+            <div class="row">
+              <dt>20 日變化</dt>
+              <dd class="{{ f.trend(h.d20) }}">{{ f.signed(h.d20, 2) }} 個百分點</dd>
+            </div>
+            <div class="row">
+              <dt>60 日變化</dt>
+              <dd class="{{ f.trend(h.d60) }}">{{ f.signed(h.d60, 2) }} 個百分點</dd>
+            </div>
+            @if (h.room !== null) {
+              <div class="row">
+                <dt>距離外資持股上限</dt>
+                <dd>{{ h.room.toFixed(2) }} 個百分點</dd>
+              </div>
+            }
+          </dl>
+        }
+      } @else {
+        <p class="muted">
+          @if (source() === 'database') {
+            資料庫還沒有這檔的外資持股：等今晚「每日盤後行情」執行，或手動執行「歷史資料回補」後就會有。
+          } @else {
+            沒有外資持股資料。
+          }
+        </p>
+      }
+    </section>
+
+    <section class="card narrow">
+      <h2>融資融券</h2>
+      <p class="hint">
+        融資（左軸）是散戶借錢買股、融券（右軸）是借股票來賣。券資比 = 融券 ÷
+        融資，偏高時若股價上漲，空方回補可能推升股價（軋空）。
+      </p>
+      @if (margin().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (margin().error) {
+        <p class="error">● {{ margin().error }}</p>
+      } @else if (marginDates().length) {
+        <app-combo-chart [dates]="marginDates()" [series]="marginSeries()" [height]="220" />
+        @if (marginSummary(); as m) {
+          <dl class="summary">
+            <div class="row">
+              <dt>融資餘額（{{ m.last.date.slice(5) }}）</dt>
+              <dd>{{ m.last.marginBalance.toLocaleString('zh-TW') }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>融資 20 日增減</dt>
+              <dd class="{{ f.trend(m.margin20) }}">{{ f.signed(m.margin20) }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>融券餘額</dt>
+              <dd>{{ m.last.shortBalance.toLocaleString('zh-TW') }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>融券 20 日增減</dt>
+              <dd class="{{ f.trend(m.short20) }}">{{ f.signed(m.short20) }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>券資比</dt>
+              <dd>{{ m.ratio === null ? '—' : m.ratio.toFixed(2) + '%' }}</dd>
+            </div>
+          </dl>
+        }
+      } @else {
+        <p class="muted">沒有資料（部分股票不能融資融券）。</p>
+      }
+    </section>
+  </div>
+
+  <div class="layout">
+    <section class="card wide">
+      <h2>借券賣出餘額</h2>
+      <p class="hint">
+        借券賣出是法人（多半是外資）先借股票再賣出，等股價下跌再買回還券，是法人主要的放空方式，規模通常遠大於融券。餘額持續增加代表看空的部位在累積；大幅減少（還券）代表空方回補。左軸張數、右軸股價（虛線）。
+      </p>
+      @if (shortBalance().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (shortBalance().error) {
+        <p class="error">● {{ shortBalance().error }}</p>
+      } @else if (sblDates().length) {
+        <app-combo-chart [dates]="sblDates()" [series]="sblSeries()" [height]="280" />
+        @if (sblSummary(); as s) {
+          <dl class="summary inline">
+            <div class="row">
+              <dt>目前（{{ s.last.date }}）</dt>
+              <dd>{{ f.lots(s.last.sblBalance) }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>當日賣出／還券</dt>
+              <dd>{{ f.lots(s.last.sblSales) }}／{{ f.lots(s.last.sblReturns) }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>5 日增減</dt>
+              <dd class="{{ f.trend(s.d5) }}">{{ f.signed(s.d5) }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>20 日增減</dt>
+              <dd class="{{ f.trend(s.d20) }}">{{ f.signed(s.d20) }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>60 日增減</dt>
+              <dd class="{{ f.trend(s.d60) }}">{{ f.signed(s.d60) }} 張</dd>
+            </div>
+          </dl>
+        }
+      } @else {
+        <p class="muted">
+          @if (source() === 'database') {
+            資料庫還沒有這檔的借券賣出餘額：等「每日盤後行情」執行，或手動執行「歷史資料回補」後就會有。
+          } @else {
+            沒有借券賣出資料。
+          }
+        </p>
+      }
+    </section>
+
+    <section class="card narrow">
+      <h2>空方部位</h2>
+      <p class="hint">放空的兩個管道：融券（多半是散戶）與借券賣出（多半是法人）。單位：張</p>
+      @if (sblSummary(); as s) {
+        <dl class="summary">
+          <div class="row">
+            <dt>借券賣出餘額</dt>
+            <dd>{{ f.lots(s.last.sblBalance) }}</dd>
+          </div>
+          <div class="row">
+            <dt>融券餘額</dt>
+            <dd>{{ f.lots(s.last.marginShortBalance) }}</dd>
+          </div>
+          <div class="row">
+            <dt>空方合計</dt>
+            <dd>{{ f.lots(s.shortTotal) }}</dd>
+          </div>
+          <div class="row">
+            <dt>借券占空方</dt>
+            <dd>{{ s.sblShare === null ? '—' : s.sblShare.toFixed(1) + '%' }}</dd>
+          </div>
+          <div class="row">
+            <dt>借券占發行股數</dt>
+            <dd>{{ s.ofIssued === null ? '—' : s.ofIssued.toFixed(2) + '%' }}</dd>
+          </div>
+          @if (s.last.sblQuota !== null) {
+            <div class="row">
+              <dt>次日借券賣出可用額度</dt>
+              <dd>{{ f.lots(s.last.sblQuota) }}</dd>
+            </div>
+          }
+        </dl>
+        <p class="hint">
+          借券賣出占發行股數越高，代表被放空的比例越大；股價反轉向上時，空方被迫回補可能加速上漲，反之也代表法人看壞。
+        </p>
+      } @else if (shortBalance().loading) {
+        <p class="loading">載入中…</p>
+      } @else {
+        <p class="muted">沒有資料。</p>
+      }
+    </section>
+  </div>
+
+  <p class="attribution">
+    資料來源：<a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind</a
+    >。僅供參考，不構成投資建議。圖表：<a
+      href="https://www.tradingview.com/"
+      target="_blank"
+      rel="noopener"
+      >TradingView Lightweight Charts™</a
+    >（Copyright © 2025 TradingView, Inc.）<br />
+    三大法人約 20:00、融資融券與借券賣出約 21:00、外資持股於盤後更新。
+  </p>
+}

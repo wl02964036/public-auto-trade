@@ -1,0 +1,84 @@
+<form class="add" (ngSubmit)="add()">
+  <input
+    name="id"
+    [(ngModel)]="newId"
+    placeholder="股票代號，例如 2317"
+    aria-label="股票代號"
+    required
+  />
+  <select name="tier" [(ngModel)]="newTier" aria-label="追蹤等級">
+    <option value="FOCUS">重點觀察</option>
+    <option value="WATCH">一般觀察</option>
+  </select>
+  <input
+    name="note"
+    class="note-input"
+    [(ngModel)]="newNote"
+    placeholder="備註（選填）"
+    aria-label="備註"
+  />
+  <button type="submit" class="primary" [disabled]="!newId.trim() || busy()">
+    {{ busy() ? '確認中…' : '加入' }}
+  </button>
+</form>
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (message()) {
+  <p class="message">{{ message() }}</p>
+}
+
+@for (group of groups(); track group.tier) {
+  <section class="group">
+    <h2>
+      {{ tierLabels[group.tier] }} <span class="count num">{{ group.list.length }}</span>
+    </h2>
+    <p class="group-hint">
+      {{ group.tier === 'FOCUS' ? '即將入庫、需要密切注意的股票' : '看看就好，持續收集資料' }}
+    </p>
+    <ul class="list">
+      @for (s of group.list; track s.stockId) {
+        <li class="row">
+          <div class="who">
+            <span class="code num">{{ s.stockId }}</span>
+            <span class="name">{{ s.stockName ?? '（名稱待更新）' }}</span>
+            <span class="tag">{{ marketLabel(s.market) }}</span>
+            @if (s.industry) {
+              <span class="industry">{{ s.industry }}</span>
+            }
+          </div>
+          <div class="note">
+            @if (editingNote() === s.stockId) {
+              <input
+                [(ngModel)]="noteDraft"
+                [ngModelOptions]="{ standalone: true }"
+                aria-label="備註"
+              />
+              <button type="button" class="ghost small" (click)="saveNote(s)">儲存</button>
+            } @else {
+              <span class="note-text">{{ s.note ?? '' }}</span>
+              <button type="button" class="link" (click)="startNote(s)">
+                {{ s.note ? '編輯備註' : '加備註' }}
+              </button>
+            }
+          </div>
+          <div class="actions">
+            @if (s.tier === 'FOCUS') {
+              <button type="button" class="ghost small" (click)="moveTo(s, 'WATCH')">
+                改為一般觀察
+              </button>
+            } @else {
+              <button type="button" class="ghost small" (click)="moveTo(s, 'FOCUS')">
+                改為重點觀察
+              </button>
+            }
+            <button type="button" class="ghost small danger" (click)="remove(s)">
+              {{ confirmRemove() === s.stockId ? '確定移除？' : '移除' }}
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}
+<p class="footnote">移出清單只會停止之後的收集，已經收集的歷史資料不會刪除。</p>

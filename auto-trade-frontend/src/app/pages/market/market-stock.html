@@ -1,0 +1,235 @@
+<app-stock-picker (selected)="onSelect($event)" />
+<app-stock-tabs />
+
+@if (!stockId()) {
+  <div class="notice">輸入股票代號查看 K 線、三大法人、融資融券、估值與月營收。</div>
+} @else if (bars().loading || bars().data || bars().error) {
+  <div class="layout">
+    <section class="card main">
+      <div class="title-row">
+        <h2>
+          <span class="num">{{ stockId() }}</span>
+          {{ info().data?.name ?? '' }}
+        </h2>
+        @if (info().data?.industry) {
+          <span class="muted">{{ info().data?.industry }}</span>
+        }
+      </div>
+      @if (latest(); as l) {
+        <div class="stats">
+          <span class="big num {{ f.trend(l.change) }}">{{ f.price(l.bar.close) }}</span>
+          <span class="num {{ f.trend(l.change) }}"
+            >{{ f.signed(l.change, 2) }}（{{ f.pct(l.pct) }}）</span
+          >
+          <span
+            ><span class="label">成交量</span
+            ><span class="num">{{ f.lots(l.bar.volume) }} 張</span></span
+          >
+          <span
+            ><span class="label">成交金額</span
+            ><span class="num">{{ f.yi(l.bar.value) }}</span></span
+          >
+          <span class="muted num">{{ l.bar.date }}</span>
+        </div>
+      }
+      @if (bars().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (bars().error) {
+        <p class="error">● {{ bars().error }}</p>
+      } @else if (bars().data?.length) {
+        <div class="seg small" role="group" aria-label="K 線週期">
+          @for (o of intervals; track o.value) {
+            <button
+              type="button"
+              [class.on]="interval() === o.value"
+              (click)="interval.set(o.value)"
+            >
+              {{ o.label }}
+            </button>
+          }
+        </div>
+        <app-price-chart [bars]="chartBars()" [height]="380" [visibleBars]="visibleBars()" />
+        <p class="hint muted">
+          線條是 5 / 20 / 60 日平均；股價在 60 日線之上通常代表中期趨勢偏多。下方柱狀是成交量。
+        </p>
+      } @else {
+        <p class="muted">沒有資料（代號可能不存在）。</p>
+      }
+    </section>
+
+    <div class="side rail">
+      <section class="card">
+        <h2>估值</h2>
+        <p class="hint">跟這檔股票自己過去比：位置越低代表相對便宜（虧損時本益比沒有意義）</p>
+        @if (valuation().loading) {
+          <p class="loading">載入中…</p>
+        } @else if (valuation().error) {
+          <p class="error">● {{ valuation().error }}</p>
+        } @else if (valuationNow(); as v) {
+          <dl class="kv">
+            <dt>本益比</dt>
+            <dd class="num">
+              {{ v.per === null ? '—' : f.price(v.per) }}
+              @if (v.perPct !== null) {
+                <span class="muted">（近 {{ v.years }} 年 {{ v.perPct.toFixed(0) }}% 位置）</span>
+              }
+            </dd>
+            <dt>股價淨值比</dt>
+            <dd class="num">
+              {{ v.pbr === null ? '—' : f.price(v.pbr) }}
+              @if (v.pbrPct !== null) {
+                <span class="muted">（近 {{ v.years }} 年 {{ v.pbrPct.toFixed(0) }}% 位置）</span>
+              }
+            </dd>
+            <dt>殖利率</dt>
+            <dd class="num">
+              {{ v.dividendYield === null ? '—' : v.dividendYield.toFixed(2) + '%' }}
+            </dd>
+            <dt>資料日</dt>
+            <dd class="num muted">{{ v.date }}</dd>
+          </dl>
+        } @else {
+          <p class="muted">沒有資料（ETF 沒有本益比）。</p>
+        }
+      </section>
+
+      <section class="card">
+        <h2>融資融券</h2>
+        <p class="hint">單位：張。融資增加代表散戶借錢買進；融券增加代表看空的人變多</p>
+        @if (margin().loading) {
+          <p class="loading">載入中…</p>
+        } @else if (margin().error) {
+          <p class="error">● {{ margin().error }}</p>
+        } @else if (marginRecent().length) {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>融資餘額</th>
+                  <th>增減</th>
+                  <th>融券餘額</th>
+                  <th>增減</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of marginRecent(); track d.date) {
+                  <tr>
+                    <td class="num">{{ d.date.slice(5) }}</td>
+                    <td class="num">{{ d.marginBalance.toLocaleString('zh-TW') }}</td>
+                    <td class="num {{ f.trend(d.marginChange) }}">
+                      {{ f.signed(d.marginChange) }}
+                    </td>
+                    <td class="num">{{ d.shortBalance.toLocaleString('zh-TW') }}</td>
+                    <td class="num {{ f.trend(d.shortChange) }}">{{ f.signed(d.shortChange) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted">沒有資料。</p>
+        }
+      </section>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card wide">
+      <h2>三大法人買賣超</h2>
+      <p class="hint">單位：張。外資、投信連續買超通常代表法人看好</p>
+      @if (institutional().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (institutional().error) {
+        <p class="error">● {{ institutional().error }}</p>
+      } @else if (instRecent().length) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>外資</th>
+                <th>投信</th>
+                <th>自營商</th>
+                <th>合計</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of instRecent(); track d.date) {
+                <tr>
+                  <td class="num">{{ d.date.slice(5) }}</td>
+                  <td class="num {{ f.trend(d.foreign) }}">{{ f.signedLots(d.foreign) }}</td>
+                  <td class="num {{ f.trend(d.trust) }}">{{ f.signedLots(d.trust) }}</td>
+                  <td class="num {{ f.trend(d.dealer) }}">{{ f.signedLots(d.dealer) }}</td>
+                  <td class="num {{ f.trend(d.total) }}">{{ f.signedLots(d.total) }}</td>
+                </tr>
+              }
+              <tr class="sum">
+                <td>近 20 日累計</td>
+                <td class="num {{ f.trend(inst20().foreign) }}">
+                  {{ f.signedLots(inst20().foreign) }}
+                </td>
+                <td class="num {{ f.trend(inst20().trust) }}">
+                  {{ f.signedLots(inst20().trust) }}
+                </td>
+                <td class="num {{ f.trend(inst20().dealer) }}">
+                  {{ f.signedLots(inst20().dealer) }}
+                </td>
+                <td class="num {{ f.trend(inst20().total) }}">
+                  {{ f.signedLots(inst20().total) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">沒有資料。</p>
+      }
+    </section>
+
+    <section class="card narrow">
+      <h2>月營收</h2>
+      <p class="hint">每月 10 日前公布；年增率是跟去年同月比</p>
+      @if (revenue().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (revenue().error) {
+        <p class="error">● {{ revenue().error }}</p>
+      } @else if (revenueRecent().length) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>月份</th>
+                <th>營收（億）</th>
+                <th>年增率</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of revenueRecent(); track m.year * 100 + m.month) {
+                <tr>
+                  <td class="num">{{ m.year }}-{{ m.month < 10 ? '0' + m.month : m.month }}</td>
+                  <td class="num">{{ f.yiNum(m.revenue) }}</td>
+                  <td class="num {{ f.trend(m.yoy) }}">{{ f.pct(m.yoy, 1) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">沒有資料（ETF 沒有月營收）。</p>
+      }
+    </section>
+  </div>
+
+  <p class="attribution">
+    資料來源：<a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind</a
+    >。僅供參考，不構成投資建議。圖表：<a
+      href="https://www.tradingview.com/"
+      target="_blank"
+      rel="noopener"
+      >TradingView Lightweight Charts™</a
+    >（Copyright © 2025 TradingView, Inc.）<br />
+    盤後資料更新時間（週一至五）：股價約 17:30、三大法人約 20:00、融資融券約 21:00。盤中即時報價需要
+    FinMind 付費方案，所以這裡顯示的是最近一個交易日的收盤資料。
+  </p>
+}

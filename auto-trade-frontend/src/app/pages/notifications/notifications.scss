@@ -1,0 +1,119 @@
+.card + .card {
+  margin-top: 16px;
+}
+
+.card {
+  max-width: 620px;
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+}
+
+.lead {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+}
+
+.hint {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.key {
+  margin-top: 16px;
+
+  label {
+    display: block;
+    margin-bottom: 6px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.8125rem;
+  }
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--ink);
+    color: var(--text);
+    font: inherit;
+    font-family: ui-monospace, monospace;
+    font-size: 0.8125rem;
+  }
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+button {
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+
+.check + .primary {
+  margin-top: 8px;
+}
+
+.primary {
+  border: none;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.devices {
+  margin: 0;
+  padding-left: 1.2rem;
+
+  li {
+    margin: 6px 0;
+  }
+}
+
+.ok {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.error {
+  color: var(--down);
+}

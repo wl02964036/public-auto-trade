@@ -1,0 +1,134 @@
+<div class="shell" [class.collapsed]="collapsed()">
+  <!-- 電腦版：左側主選單 -->
+  <aside class="sidebar">
+    <a class="brand" routerLink="/" aria-label="Auto Trade 首頁">
+      <span class="brand-mark"><app-icon name="market" /></span>
+      <span class="brand-name">Auto Trade</span>
+    </a>
+
+    <nav class="side-nav" aria-label="主選單">
+      @for (section of sections(); track section.key) {
+        <a
+          class="side-link"
+          [routerLink]="section.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [attr.title]="collapsed() ? section.label : null"
+        >
+          <app-icon [name]="section.icon" />
+          <span class="side-label">{{ section.label }}</span>
+        </a>
+      }
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar" [class.menu-open]="menuOpen()">
+      <button
+        type="button"
+        class="collapse-btn"
+        (click)="toggleCollapsed()"
+        [attr.aria-label]="collapsed() ? '展開選單' : '收合選單'"
+        [attr.aria-expanded]="!collapsed()"
+      >
+        <app-icon name="panel" />
+      </button>
+      <span class="mobile-mark"><app-icon name="market" /></span>
+      <h1>{{ pageTitle() }}</h1>
+
+      <div class="topbar-end">
+        @if (auth.user(); as u) {
+          <div class="user-menu">
+            <button
+              type="button"
+              class="user-btn"
+              (click)="menuOpen.set(!menuOpen())"
+              [attr.aria-expanded]="menuOpen()"
+              aria-haspopup="menu"
+              aria-label="使用者選單"
+            >
+              <app-user-avatar [name]="nameOf(u)" [pictureUrl]="u.pictureUrl" />
+              <span class="user-name">{{ nameOf(u) }}</span>
+            </button>
+            @if (menuOpen()) {
+              <div class="menu-backdrop" (click)="menuOpen.set(false)"></div>
+              <div class="menu" role="menu" aria-label="帳號與管理">
+                <div class="menu-head">
+                  <span class="menu-name">{{ nameOf(u) }}</span>
+                  <span class="menu-email">{{ loginIdOf(u) }}</span>
+                  <span class="badge" [class.admin]="u.role === 'ADMIN'">{{
+                    roleLabels[u.role]
+                  }}</span>
+                </div>
+                @for (group of accountSections(); track group.key) {
+                  <div class="menu-group" role="group" [attr.aria-label]="group.label">
+                    <span class="menu-title">{{ group.label }}{{ group.key === 'schedules' ? '（只有你看得到）' : '' }}</span>
+                    @for (item of group.children; track item.path) {
+                      <a role="menuitem" [routerLink]="item.path" (click)="menuOpen.set(false)">{{
+                        item.label
+                      }}</a>
+                    }
+                  </div>
+                }
+                @if (auth.isAdmin()) {
+                  <a role="menuitem" routerLink="/dashboard" (click)="menuOpen.set(false)"
+                    >安裝到手機・連線狀態</a
+                  >
+                }
+                <button type="button" role="menuitem" class="danger" (click)="logout()">
+                  登出
+                </button>
+              </div>
+            }
+          </div>
+        } @else if (!onLoginPage()) {
+          <a class="login-btn" routerLink="/login">登入</a>
+        }
+      </div>
+    </header>
+
+    @if (tabs().length) {
+      <nav class="subtabs" aria-label="子分類">
+        @for (tab of tabs(); track tab.path) {
+          <a
+            class="subtab"
+            [routerLink]="tab.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+          >
+            {{ tab.label }}
+          </a>
+        }
+      </nav>
+    }
+
+    <main class="content">
+      @if (pwa.updateReady()) {
+        <div class="update-banner" role="status">
+          網站有新版本
+          <button type="button" (click)="pwa.reload()">重新整理</button>
+        </div>
+      }
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (showChatDock()) {
+    <app-chat-dock />
+  }
+
+  <!-- 手機版：底部導覽列 -->
+  <nav class="bottom-nav" aria-label="主選單" [style.--nav-cols]="sections().length">
+    @for (section of sections(); track section.key) {
+      <a
+        class="bottom-link"
+        [routerLink]="section.path"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+      >
+        <app-icon [name]="section.icon" />
+        <span>{{ section.shortLabel ?? section.label }}</span>
+      </a>
+    }
+  </nav>
+</div>

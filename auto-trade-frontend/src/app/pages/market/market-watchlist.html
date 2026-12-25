@@ -1,0 +1,810 @@
+<form class="add-stock" (ngSubmit)="add()">
+  <app-stock-search
+    class="add-search"
+    name="add-stock"
+    [(value)]="newId"
+    placeholder="代號或名稱，例如 2330、台積電"
+    label="要加入的股票（代號或名稱）"
+  />
+  <input name="note" [(ngModel)]="newNote" placeholder="備註（選填）" aria-label="備註" />
+  <button type="submit" class="primary" [disabled]="!newId.trim() || busy()">
+    {{ busy() ? '加入中…' : '加入自選股' }}
+  </button>
+</form>
+@if (error() && !managed()) {
+  <p class="error" role="alert">● {{ error() }}</p>
+}
+@if (message() && !managed()) {
+  <p class="ok-message" role="status">✓ {{ message() }}</p>
+}
+
+@if (needsToken()) {
+  <div class="notice">
+    價格用你自己的 FinMind 帳號查詢。請先到
+    <a routerLink="/settings/finmind">設定 › FinMind Token</a> 貼上
+    token，自選股與持股會先照常保存。
+  </div>
+}
+
+@if (loadError()) {
+  <p class="error">● {{ loadError() }}</p>
+} @else if (!stocks()) {
+  <p class="loading">載入中…</p>
+} @else {
+  @if (pending().length) {
+    <section class="card pending-card">
+      <h2>
+        定期定額待確認 <span class="num muted">{{ pending().length }}</span>
+      </h2>
+      <p class="hint">
+        這是用扣款日收盤價估算的。券商是集合買進，實際價格會不同；請照對帳單「交易明細」改成實際的股數與成交價，成交金額與手續費會自動算。
+      </p>
+      @for (t of pending(); track t.id) {
+        <div class="pending-row">
+          <div class="who">
+            <span class="num">{{ t.stockId }}</span> {{ names()[t.stockId] || '' }}
+            <span class="muted num">{{ t.planPeriod }}</span>
+          </div>
+          <div class="edit-form">
+            <label
+              >成交日期
+              <input type="date" [(ngModel)]="confirmDrafts[t.id].tradeDate" />
+            </label>
+            <label
+              >股數
+              <input
+                type="number"
+                min="1"
+                step="1"
+                [(ngModel)]="confirmDrafts[t.id].shares"
+                (ngModelChange)="recalcPending(t.id)"
+              />
+            </label>
+            <label
+              >成交價（每股）
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                [(ngModel)]="confirmDrafts[t.id].price"
+                (ngModelChange)="recalcPending(t.id)"
+              />
+            </label>
+            <label
+              >成交金額
+              <input type="number" [value]="confirmDrafts[t.id].amount" readonly tabindex="-1" />
+            </label>
+            <label
+              >手續費
+              <input type="number" min="0" step="1" [(ngModel)]="confirmDrafts[t.id].fee" />
+            </label>
+            <div class="edit-actions">
+              <button type="button" class="primary small" (click)="confirmPending(t)">確認</button>
+              <button type="button" class="ghost small danger" (click)="deleteTrade(t)">
+                刪除
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (pendingDividends().length) {
+    <section class="card pending-card">
+      <h2>
+        股利待確認 <span class="num muted">{{ pendingDividends().length }}</span>
+      </h2>
+      <p class="hint">
+        依股利政策估算（扣匯費 10 元，單次達 2 萬元再扣二代健保 2.11%）。請照存摺或集保入帳的實際數字確認；配股確認後會加進持股（成本不變）。
+      </p>
+      @for (d of pendingDividends(); track d.id) {
+        <div class="pending-row">
+          <div class="who">
+            <span class="num">{{ d.stockId }}</span> {{ names()[d.stockId] || '' }}
+            <span class="muted num">除權息 {{ d.exDate }}・{{ f.price(d.sharesHeld, 0) }} 股</span>
+            <br /><small class="muted num"
+              >每股現金 {{ d.cashPerShare }}{{ d.stockPerShare ? '・每股配 ' + d.stockPerShare + ' 股' : '' }}</small
+            >
+          </div>
+          <div class="edit-form">
+            <label
+              >發放日
+              <input type="date" [(ngModel)]="dividendConfirms[d.id].payDate" />
+            </label>
+            <label
+              >入帳現金
+              <input type="number" min="0" step="1" [(ngModel)]="dividendConfirms[d.id].cashAmount" />
+            </label>
+            <label
+              >配股（股）
+              <input type="number" min="0" step="1" [(ngModel)]="dividendConfirms[d.id].stockShares" />
+            </label>
+            <div class="edit-actions">
+              <button type="button" class="primary small" (click)="confirmDividend(d)">確認</button>
+              <button type="button" class="ghost small danger" (click)="deleteDividend(d)">
+                刪除
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (total().count) {
+    <section class="card">
+      <h2>我的持股</h2>
+      <dl class="summary inline">
+        <div class="row">
+          <dt>總現值</dt>
+          <dd class="num">{{ f.price(total().value, 0) }}</dd>
+        </div>
+        <div class="row">
+          <dt>總成本</dt>
+          <dd class="num">{{ f.price(total().cost, 0) }}</dd>
+        </div>
+        <div class="row">
+          <dt>總損益</dt>
+          <dd class="num {{ f.trend(total().pnl) }}">
+            {{ f.signed(total().pnl, 0) }}（{{ f.pct(total().pnlPct) }}）
+          </dd>
+        </div>
+        @if (dividendCash()) {
+          <div class="row">
+            <dt>已領現金股利</dt>
+            <dd class="num">{{ f.price(dividendCash(), 0) }}</dd>
+          </div>
+          <div class="row">
+            <dt>含息損益</dt>
+            <dd class="num {{ f.trend(total().pnl + dividendCash()) }}">
+              {{ f.signed(total().pnl + dividendCash(), 0) }}
+              @if (total().cost) {
+                （{{ f.pct(((total().pnl + dividendCash()) / total().cost) * 100) }}）
+              }
+            </dd>
+          </div>
+        }
+        <div class="row">
+          <dt>預算／可投入</dt>
+          <dd class="num">
+            @if (editingBudget()) {
+              <span class="budget-edit">
+                <input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  [(ngModel)]="budgetDraft"
+                  aria-label="預算"
+                />
+                <button type="button" class="primary small" (click)="saveBudget()">儲存</button>
+              </span>
+            } @else {
+              @if (budget() !== null) {
+                {{ f.price(budget()!, 0) }}／{{ f.price(available()!, 0) }}
+              } @else {
+                <span class="muted">未設定</span>
+              }
+              <button type="button" class="primary small" (click)="startBudget()">
+                {{ budget() === null ? '設定預算' : '修改預算' }}
+              </button>
+            }
+          </dd>
+        </div>
+        <div class="row">
+          <dt>今日漲跌</dt>
+          <dd class="num {{ f.trend(total().todayPnl) }}">{{ f.signed(total().todayPnl, 0) }}</dd>
+        </div>
+      </dl>
+      <p class="hint muted">
+        預算 = 打算投入股市的總金額（含已買的一般持股，不含定期定額），可投入 = 預算 + 已實現損益（含已入帳現金股利）− 一般持股成本；定期定額另外從薪水扣，不占預算。移出已賣完的股票，紀錄會保留、照樣計入；移出還有持股的，那檔的已實現損益會併進預算。AI
+        分析師依此建議持股分配。單位：元。算法跟券商 App 一樣：現值 = 市值 − 賣出手續費 −
+        證交稅（預估
+        {{ f.price(total().sellCost, 0) }} 元），損益 = 現值 − 成本，不含股利；含息損益再加上已入帳的現金股利。
+        @if (total().priced < total().count) {
+          有 {{ total().count - total().priced }} 檔還沒有報價，暫不計入。
+        }
+      </p>
+    </section>
+  }
+
+  @if (managed(); as m) {
+    <div class="sheet-backdrop" (click)="closeManage()"></div>
+    <section
+      class="sheet manage-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="manage-title"
+    >
+      <header class="sheet-head">
+        @if (panel() !== 'none') {
+          <button type="button" class="icon-btn" aria-label="返回" (click)="panel.set('none')">‹</button>
+        }
+        <div class="sheet-title">
+          <h2 id="manage-title">
+            @if (panel() === 'none') {
+              <span class="num">{{ m.stock.stockId }}</span> {{ m.name || '' }}
+            } @else {
+              {{ panelTitles[panel()] }}
+            }
+          </h2>
+          <small class="muted">
+            @if (panel() !== 'none') {
+              <span class="num">{{ m.stock.stockId }}</span> {{ m.name || '' }}・
+            }
+            @if (quoteOf(m); as q) {
+              收盤 <span class="num">{{ f.price(q.close) }}</span>
+            }
+          </small>
+        </div>
+        <button type="button" class="icon-btn" aria-label="關閉" (click)="closeManage()">✕</button>
+      </header>
+
+      <div class="sheet-body">
+        @if (error()) {
+          <p class="error" role="alert">● {{ error() }}</p>
+        }
+        @if (message()) {
+          <p class="ok-message" role="status">✓ {{ message() }}</p>
+        }
+
+        @if (panel() === 'none') {
+          <h3 class="group-title">持股</h3>
+          <ul class="tap-list">
+            @for (kind of kinds; track kind) {
+              <li>
+                <button type="button" class="tap-row" (click)="editLot(kind)">
+                  <span class="li-main">
+                    <b>{{ lotLabels[kind] }}</b>
+                    @if (lotOf(m.stock, kind); as lot) {
+                      <span class="muted num"
+                        >{{ f.price(lot.shares, 0) }} 股・成本 {{ f.price(lot.cost, 0) }}・均價
+                        {{ f.price(lot.cost / lot.shares) }}</span
+                      >
+                    } @else {
+                      <span class="muted">沒有持股</span>
+                    }
+                  </span>
+                  <span class="li-side num">
+                    @if (lotOf(m.stock, kind); as lot) {
+                      @if (lotValue(m, lot); as v) {
+                        {{ f.price(v.net, 0) }}
+                        <small class="{{ f.trend(v.net - lot.cost) }}"
+                          >{{ f.signed(v.net - lot.cost, 0) }}（{{
+                            f.pct(lot.cost ? ((v.net - lot.cost) / lot.cost) * 100 : null)
+                          }}）</small
+                        >
+                      }
+                    } @else {
+                      <span class="accent">填持股</span>
+                    }
+                  </span>
+                  <span class="chev" aria-hidden="true">›</span>
+                </button>
+              </li>
+            }
+          </ul>
+
+          <h3 class="group-title">設定</h3>
+          <ul class="tap-list">
+            <li>
+              <button type="button" class="tap-row" (click)="openPanel('plan')">
+                <span class="li-main">
+                  <b>定期定額扣款</b>
+                  @if (m.stock.dca; as d) {
+                    <span class="muted num">每月 {{ f.price(d.amount, 0) }} 元・{{ d.dayOfMonth }} 日扣款</span>
+                  } @else {
+                    <span class="muted">未設定</span>
+                  }
+                </span>
+                <span class="li-side"><span class="accent">{{ m.stock.dca ? '修改' : '設定' }}</span></span>
+                <span class="chev" aria-hidden="true">›</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="tap-row" (click)="openPanel('note')">
+                <span class="li-main">
+                  <b>備註</b>
+                  <span class="muted note-text">{{ m.stock.note || '沒有備註' }}</span>
+                </span>
+                <span class="li-side"><span class="accent">編輯</span></span>
+                <span class="chev" aria-hidden="true">›</span>
+              </button>
+            </li>
+          </ul>
+
+          <div class="big-actions">
+            <button type="button" class="big-action" (click)="openPanel('trade')">
+              <b>記一筆交易</b>
+              <small>買進或賣出，持股自動更新</small>
+            </button>
+            <button type="button" class="big-action" (click)="openPanel('dividend')">
+              <b>記一筆股利</b>
+              <small>現金股利或配股</small>
+            </button>
+          </div>
+
+          @if (managedTrades().length) {
+            <h3 class="group-title">交易紀錄</h3>
+            <ul class="info-list trade-list">
+              @for (t of managedTrades(); track t.id) {
+                <li [class.pending]="t.status === 'PENDING'">
+                  <div class="li-main">
+                    <span class="num">{{ t.tradeDate }}</span>
+                    <span
+                      >{{ lotLabels[t.kind] }}{{ sideLabels[t.side] }}
+                      @if (t.status === 'PENDING') {
+                        <small class="muted">待確認</small>
+                      }
+                    </span>
+                  </div>
+                  <div class="li-side num">
+                    {{ f.price(t.shares, 0) }} 股・{{ f.price(t.amount, 0) }} 元 <br /><small
+                      class="muted"
+                      >手續費 {{ t.fee }}{{ t.side === 'SELL' ? '・稅 ' + t.tax : '' }}</small
+                    >
+                    @if (t.realized !== null) {
+                      <small class="{{ f.trend(t.realized) }}">
+                        已實現 {{ f.signed(t.realized, 0) }}</small
+                      >
+                    }
+                  </div>
+                  @if (undoBlocked() === 'trade-' + t.id) {
+                    <button type="button" class="ghost small danger" (click)="deleteTrade(t, true)">
+                      只刪紀錄
+                    </button>
+                  } @else {
+                    <button type="button" class="ghost small danger" (click)="deleteTrade(t)">刪除</button>
+                  }
+                </li>
+              }
+            </ul>
+            <p class="hint muted">刪除紀錄時，持股會一起還原；要刪比較早的，請從最新的一筆開始刪。</p>
+          }
+
+          @if (managedDividends().length) {
+            <h3 class="group-title">股利紀錄</h3>
+            <ul class="info-list trade-list">
+              @for (d of managedDividends(); track d.id) {
+                <li [class.pending]="d.status === 'PENDING'">
+                  <div class="li-main">
+                    <span class="num">{{ d.exDate }}</span>
+                    <span
+                      >除權息
+                      @if (d.status === 'PENDING') {
+                        <small class="muted">待確認</small>
+                      }
+                    </span>
+                  </div>
+                  <div class="li-side num">
+                    現金 {{ f.price(d.cashAmount, 0) }} 元{{ d.stockShares ? '・配股 ' + d.stockShares + ' 股' : '' }}
+                    <br /><small class="muted"
+                      >{{ f.price(d.sharesHeld, 0) }} 股 × {{ d.cashPerShare }}{{ d.payDate ? '・發放 ' + d.payDate : '' }}</small
+                    >
+                  </div>
+                  @if (undoBlocked() === 'dividend-' + d.id) {
+                    <button type="button" class="ghost small danger" (click)="deleteDividend(d, true)">
+                      只刪紀錄
+                    </button>
+                  } @else {
+                    <button type="button" class="ghost small danger" (click)="deleteDividend(d)">刪除</button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          @switch (panel()) {
+            @case ('lots') {
+              <div class="form-list">
+                <p class="form-hint">照券商 App 庫存的「總股數」與「成本」填（成本含買進手續費）。</p>
+                <div class="field">
+                  <span>類別</span>
+                  <b>{{ lotLabels[lotKind()] }}</b>
+                </div>
+                <label class="field"
+                  ><span>股數</span>
+                  <input type="number" min="1" step="1" [(ngModel)]="lotDrafts[lotKind()].shares" />
+                </label>
+                <label class="field"
+                  ><span>成本（元）</span>
+                  <input type="number" min="0" step="1" [(ngModel)]="lotDrafts[lotKind()].cost" />
+                </label>
+                <div class="form-actions">
+                  @if (lotOf(m.stock, lotKind())) {
+                    <button type="button" class="ghost small" (click)="clearLot(m.stock, lotKind())">
+                      清除這筆
+                    </button>
+                  }
+                  <button type="button" class="primary small" (click)="saveLot(m.stock, lotKind())">
+                    儲存
+                  </button>
+                </div>
+              </div>
+            }
+            @case ('trade') {
+              <div class="form-list">
+                <p class="form-hint">
+                  照對帳單「交易明細」填；手續費與交易稅會自動帶入，不同就改成對帳單的數字。
+                </p>
+                <div class="field">
+                  <span>類別</span>
+                  <div class="seg small">
+                    @for (kind of kinds; track kind) {
+                      <button
+                        type="button"
+                        [class.on]="tradeDraft.kind === kind"
+                        (click)="tradeDraft.kind = kind"
+                      >
+                        {{ lotLabels[kind] }}
+                      </button>
+                    }
+                  </div>
+                </div>
+                <div class="field">
+                  <span>買賣</span>
+                  <div class="seg small">
+                    <button
+                      type="button"
+                      [class.on]="tradeDraft.side === 'BUY'"
+                      (click)="tradeDraft.side = 'BUY'; suggestCosts(m.stock.stockId)"
+                    >
+                      買進
+                    </button>
+                    <button
+                      type="button"
+                      [class.on]="tradeDraft.side === 'SELL'"
+                      (click)="tradeDraft.side = 'SELL'; suggestCosts(m.stock.stockId)"
+                    >
+                      賣出
+                    </button>
+                  </div>
+                </div>
+                <label class="field"
+                  ><span>成交日期</span>
+                  <input type="date" [(ngModel)]="tradeDraft.tradeDate" />
+                </label>
+                <label class="field"
+                  ><span>股數</span>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    [(ngModel)]="tradeDraft.shares"
+                    (ngModelChange)="suggestCosts(m.stock.stockId)"
+                  />
+                </label>
+                <label class="field"
+                  ><span>成交價（每股）</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    [(ngModel)]="tradeDraft.price"
+                    (ngModelChange)="suggestCosts(m.stock.stockId)"
+                  />
+                </label>
+                @if (tradeDraft.amount !== null) {
+                  <p class="form-hint">
+                    成交金額 {{ f.price(tradeDraft.amount, 0) }} 元（股數 × 成交價，無條件捨去）
+                  </p>
+                }
+                <label class="field"
+                  ><span>手續費</span>
+                  <input type="number" min="0" step="1" [(ngModel)]="tradeDraft.fee" />
+                </label>
+                @if (tradeDraft.side === 'SELL') {
+                  <label class="field"
+                    ><span>交易稅</span>
+                    <input type="number" min="0" step="1" [(ngModel)]="tradeDraft.tax" />
+                  </label>
+                }
+                <div class="form-actions">
+                  <button type="button" class="primary small" (click)="addTrade(m.stock)">記錄</button>
+                </div>
+              </div>
+            }
+            @case ('dividend') {
+              <div class="form-list">
+                <p class="form-hint">
+                  照股利通知或存摺填。按「估算」會用股數 × 每股股利算（扣匯費 10 元、單次達 2 萬元扣二代健保 2.11%），再改成實際入帳金額。配股會加進持股，成本不變。
+                </p>
+                <label class="field"
+                  ><span>除權息日</span>
+                  <input type="date" [(ngModel)]="dividendDraft.exDate" />
+                </label>
+                <label class="field"
+                  ><span>發放日</span>
+                  <input type="date" [(ngModel)]="dividendDraft.payDate" />
+                </label>
+                <label class="field"
+                  ><span>當時持有（股）</span>
+                  <input type="number" min="1" step="1" [(ngModel)]="dividendDraft.sharesHeld" />
+                </label>
+                <label class="field"
+                  ><span>每股現金股利（元）</span>
+                  <input type="number" min="0" step="0.0001" [(ngModel)]="dividendDraft.cashPerShare" />
+                </label>
+                <label class="field"
+                  ><span>每股配股（股）</span>
+                  <input type="number" min="0" step="0.0001" [(ngModel)]="dividendDraft.stockPerShare" />
+                </label>
+                <label class="field"
+                  ><span>入帳現金（元）</span>
+                  <input type="number" min="0" step="1" [(ngModel)]="dividendDraft.cashAmount" />
+                </label>
+                <label class="field"
+                  ><span>配到股數</span>
+                  <input type="number" min="0" step="1" [(ngModel)]="dividendDraft.stockShares" />
+                </label>
+                @if (m.stock.lots.length > 1) {
+                  <div class="field">
+                    <span>配股加到</span>
+                    <div class="seg small">
+                      @for (kind of kinds; track kind) {
+                        <button
+                          type="button"
+                          [class.on]="dividendDraft.lotKind === kind"
+                          (click)="dividendDraft.lotKind = kind"
+                        >
+                          {{ lotLabels[kind] }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+                <div class="form-actions">
+                  <button type="button" class="ghost small" (click)="estimateDividendDraft()">估算</button>
+                  <button type="button" class="primary small" [disabled]="busy()" (click)="addDividend(m.stock)">
+                    記錄
+                  </button>
+                </div>
+              </div>
+            }
+            @case ('plan') {
+              <div class="form-list">
+                <p class="form-hint">
+                  盤後扣款，扣款日的下一個交易日起打開這頁，會用扣款日收盤價預填一筆「待確認」，收到對帳單再照實際數字確認。
+                </p>
+                <label class="field"
+                  ><span>每月扣款（元）</span>
+                  <input type="number" min="100" step="100" [(ngModel)]="planDraft.amount" />
+                </label>
+                <label class="field"
+                  ><span>扣款日</span>
+                  <input type="number" min="1" max="31" step="1" [(ngModel)]="planDraft.dayOfMonth" />
+                </label>
+                <div class="form-actions">
+                  @if (m.stock.dca) {
+                    <button type="button" class="ghost small" (click)="removePlan(m.stock)">
+                      停止預填
+                    </button>
+                  }
+                  <button type="button" class="primary small" (click)="savePlan(m.stock)">儲存</button>
+                </div>
+              </div>
+            }
+            @case ('note') {
+              <div class="form-list">
+                <label class="field"
+                  ><span>備註</span>
+                  <input maxlength="200" [(ngModel)]="noteDraft" />
+                </label>
+                <div class="form-actions">
+                  <button type="button" class="primary small" (click)="saveNote(m.stock)">儲存</button>
+                </div>
+              </div>
+            }
+          }
+        }
+      </div>
+    </section>
+  }
+
+  @if (!stocks()!.length) {
+    <div class="notice">
+      還沒有自選股。輸入代號加入，之後按「管理」填持股（照券商 App 的股數與成本），就會算損益。
+    </div>
+  } @else {
+    <section class="card">
+      <div class="title-row">
+        <h2>
+          自選股 <span class="num muted">{{ stocks()!.length }}</span>
+        </h2>
+        @if (quoteDate()) {
+          <span class="muted num">收盤價 {{ quoteDate() }}</span>
+        }
+      </div>
+      <div class="table-wrap">
+        <table class="watch-table">
+          <thead>
+            <tr>
+              <th>股票</th>
+              <th>收盤</th>
+              <th>漲跌</th>
+              <th>損益</th>
+              <th>股數</th>
+              <th>均價</th>
+              <th>現值</th>
+              <th>備註</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.stock.stockId) {
+              <tr [class.selected]="managing() === r.stock.stockId">
+                <td>
+                  <a [routerLink]="['/market/stock/technical']" [queryParams]="{ stock: r.stock.stockId }"
+                    ><span class="num">{{ r.stock.stockId }}</span> {{ r.name ?? '' }}</a
+                  >
+                  @if (r.stock.dca) {
+                    <span class="tag">定額</span>
+                  }
+                  @if (soldOut(r.stock)) {
+                    <span class="tag">已賣完</span>
+                  }
+                </td>
+                @if (quoteError(r); as err) {
+                  <td colspan="2" class="muted small-text">{{ err }}</td>
+                } @else if (r.quote?.status === 'loading') {
+                  <td colspan="2" class="muted">…</td>
+                } @else {
+                  <td class="num">{{ f.price(quoteOf(r)?.close) }}</td>
+                  <td class="num {{ f.trend(quoteOf(r)?.change) }}">
+                    {{ f.signed(quoteOf(r)?.change, 2) }}<br /><small>{{
+                      f.pct(quoteOf(r)?.changePct)
+                    }}</small>
+                  </td>
+                }
+                <td class="num {{ f.trend(r.pos?.pnl) }}">
+                  @if (r.pos && r.pos.pnl !== null) {
+                    {{ f.signed(r.pos.pnl, 0) }}<br /><small>{{ f.pct(r.pos.pnlPct) }}</small>
+                  }
+                </td>
+                <td class="num">
+                  @if (r.pos) {
+                    {{ f.price(r.pos.shares, 0) }}<br /><small class="muted"
+                      >成本 {{ f.price(r.pos.cost, 0) }}</small
+                    >
+                  }
+                </td>
+                <td class="num">
+                  @if (r.pos && r.pos.shares > 0) {
+                    {{ f.price(r.pos.cost / r.pos.shares) }}
+                  }
+                </td>
+                <td class="num">{{ r.pos?.value != null ? f.price(r.pos!.value, 0) : '' }}</td>
+                <td class="note-cell">{{ r.stock.note ?? '' }}</td>
+                <td class="actions">
+                  <button type="button" class="ghost small" (click)="manage(r.stock)">管理</button>
+                  <button type="button" class="ghost small danger" (click)="askRemove(r)">移除</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint muted">
+        漲跌用 FinMind
+        的漲跌（除權息日以參考價計算）。自選股、持股與交易紀錄只有你自己看得到；價格每 10
+        分鐘內重新整理會用同一份資料，不重複花 FinMind 額度。
+      </p>
+    </section>
+  }
+
+  @if (archived().length) {
+    <section class="card">
+      <h2>
+        已移出的股票 <span class="num muted">{{ archived().length }}</span>
+      </h2>
+      <ul class="info-list trade-list">
+        @for (a of archived(); track a.stockId) {
+          <li>
+            <div class="li-main">
+              <span><span class="num">{{ a.stockId }}</span> {{ names()[a.stockId] || '' }}</span>
+              @for (t of a.trades; track t.id) {
+                <small class="muted num"
+                  >{{ t.tradeDate }} {{ sideLabels[t.side] }} {{ f.price(t.shares, 0) }} 股・{{
+                    f.price(t.amount, 0)
+                  }} 元</small
+                >
+              }
+            </div>
+            <div class="li-side num {{ f.trend(a.realized) }}">
+              <small class="muted">已實現（含股利）</small> {{ f.signed(a.realized, 0) }}
+            </div>
+            <button type="button" class="ghost small" style="white-space: nowrap; flex-shrink: 0" (click)="restore(a.stockId)">加回</button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <section class="card broker-card">
+    <div class="card-head">
+      <h2>券商與手續費</h2>
+      <button type="button" class="ghost small" (click)="toggleBroker()">
+        {{ showBroker() ? '取消' : '修改' }}
+      </button>
+    </div>
+    <p class="hint">{{ brokerLabel(broker()) }}・證交稅個股 0.3%、ETF 0.1%・皆無條件捨去</p>
+    @if (showBroker()) {
+      <div class="edit-form">
+        <label
+          >券商
+          <select [ngModel]="brokerDraft.broker" (ngModelChange)="pickBroker($event)">
+            <option value="CATHAY">國泰證券（2.8 折、最低 1 元）</option>
+            <option value="CUSTOM">自訂</option>
+          </select>
+        </label>
+        <label
+          >手續費折扣
+          <input
+            type="number"
+            min="0.01"
+            max="1"
+            step="0.01"
+            [(ngModel)]="brokerDraft.feeDiscount"
+            [disabled]="brokerDraft.broker === 'CATHAY'"
+          />
+        </label>
+        <label
+          >最低手續費（元）
+          <input
+            type="number"
+            min="0"
+            step="1"
+            [(ngModel)]="brokerDraft.minFee"
+            [disabled]="brokerDraft.broker === 'CATHAY'"
+          />
+        </label>
+        <div class="edit-actions">
+          <button type="button" class="primary small" (click)="saveBroker()">儲存</button>
+        </div>
+      </div>
+      <p class="hint muted">
+        折扣填小數：2.8 折填 0.28、6 折填 0.6。國泰的數字來自對帳單「一般台股電子交易手續費 2.8
+        折（日折），最低手續費 1 元起」；你的合約不同就選「自訂」。
+      </p>
+    }
+  </section>
+}
+
+@if (removing(); as r) {
+  <div class="sheet-backdrop" (click)="removing.set(null)"></div>
+  <section class="sheet confirm" role="alertdialog" aria-modal="true" aria-labelledby="remove-title">
+    <header class="sheet-head">
+      <div class="sheet-title">
+        <h2 id="remove-title">
+          @if (askedAfterSell()) {
+            <span class="num">{{ r.stock.stockId }}</span> {{ r.name || '' }} 已全部賣出
+          } @else {
+            移除 <span class="num">{{ r.stock.stockId }}</span> {{ r.name || '' }}？
+          }
+        </h2>
+      </div>
+      <button type="button" class="icon-btn" aria-label="取消" (click)="removing.set(null)">✕</button>
+    </header>
+    <div class="sheet-body">
+      @if (r.stock.lots.length) {
+        <p class="warn-text">
+          這檔還有持股（{{ f.price(holdingShares(r.stock), 0) }} 股），移除會一起刪掉持股、交易紀錄、股利紀錄與定期定額設定，<b>無法復原</b>。
+        </p>
+      } @else if (keepsRecords(r.stock)) {
+        <p>
+          {{ askedAfterSell() ? '賣出已記錄。要移出自選股嗎？' : '' }}移出後自選股不再顯示這檔，交易紀錄與已實現損益會保留，之後可以再加回來。
+        </p>
+      } @else {
+        <p>從自選股拿掉這一檔，備註也會一起刪掉。之後想看可以再加回來。</p>
+      }
+      <div class="confirm-actions">
+        <button type="button" class="ghost" (click)="removing.set(null)">
+          {{ askedAfterSell() ? '繼續關注' : '取消' }}
+        </button>
+        <button type="button" class="danger-btn" (click)="remove(r.stock)">
+          {{ askedAfterSell() ? '移出自選股' : '確定移除' }}
+        </button>
+      </div>
+    </div>
+  </section>
+}

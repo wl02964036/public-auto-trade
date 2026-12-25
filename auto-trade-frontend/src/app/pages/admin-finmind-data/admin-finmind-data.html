@@ -1,0 +1,105 @@
+<section class="intro">
+  <p>
+    用你存在瀏覽器的 FinMind token，直接從你的網路查原始資料，看 FinMind 實際回傳什麼。
+    <strong>只顯示、不經過後端、不寫入資料庫</strong>，每查一次用掉 1
+    次額度（與排程共用同一個帳號的額度）。
+  </p>
+  @if (!tokens.hasToken()) {
+    <p class="error">
+      ● 尚未設定瀏覽器 token，請先到
+      <a routerLink="/settings/finmind">設定 › FinMind Token</a> 貼上。
+    </p>
+  }
+</section>
+
+<form class="query" (ngSubmit)="search()">
+  <label>
+    <span>Dataset</span>
+    <input
+      name="dataset"
+      list="finmind-datasets"
+      [(ngModel)]="query.dataset"
+      autocomplete="off"
+      spellcheck="false"
+      required
+    />
+    <datalist id="finmind-datasets">
+      @for (d of datasets; track d.name) {
+        <option [value]="d.name">{{ d.label }}</option>
+      }
+    </datalist>
+  </label>
+  <label>
+    <span>代號 data_id（大盤資料留空）</span>
+    <input name="dataId" [(ngModel)]="query.dataId" placeholder="例如 2330、TAIEX" />
+  </label>
+  <label>
+    <span>開始日</span>
+    <input name="startDate" type="date" [(ngModel)]="query.startDate" required />
+  </label>
+  <label>
+    <span>結束日（留空＝同一天）</span>
+    <input name="endDate" type="date" [(ngModel)]="query.endDate" />
+  </label>
+  <button
+    type="submit"
+    class="primary"
+    [disabled]="loading() || !query.dataset.trim() || !query.startDate"
+  >
+    {{ loading() ? '查詢中…' : '查詢' }}
+  </button>
+  @if (!query.startDate) {
+    <span class="muted">請先選開始日</span>
+  }
+</form>
+
+@if (error()) {
+  <p class="error" role="alert">● {{ error() }}</p>
+}
+
+@if (result(); as r) {
+  <div class="summary">
+    <span
+      >共 <strong class="num">{{ r.count }}</strong> 筆</span
+    >
+    <input
+      class="filter"
+      placeholder="篩選（例如 MarginPurchaseMoney）"
+      [ngModel]="filter()"
+      (ngModelChange)="filter.set($event)"
+      name="filter"
+    />
+    @if (filter()) {
+      <span class="muted">符合 {{ visibleRows().total }} 筆</span>
+    }
+    <button type="button" class="ghost" (click)="copyJson()">複製 JSON</button>
+  </div>
+
+  @if (r.count === 0) {
+    <p class="muted">FinMind 沒有回傳資料（可能不是交易日，或代號、dataset 名稱不對）。</p>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            @for (c of columns(); track c) {
+              <th>{{ c }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of visibleRows().rows; track $index) {
+            <tr>
+              @for (c of columns(); track c) {
+                <td [class.num]="isNumber(row[c])">{{ format(row[c]) }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (visibleRows().total > visibleRows().rows.length) {
+      <p class="muted">只顯示前 {{ visibleRows().rows.length }} 筆，請縮小日期或用篩選。</p>
+    }
+  }
+}

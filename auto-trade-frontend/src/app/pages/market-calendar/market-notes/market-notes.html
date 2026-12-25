@@ -1,0 +1,157 @@
+<section class="card bar">
+  <div class="bar-head">
+    <h2>市場大事</h2>
+    @if (researching()) {
+      <span class="tag researching">AI 查詢中…</span>
+    }
+    @if (pendingCount()) {
+      <span class="tag pending">{{ pendingCount() }} 件待確認</span>
+    }
+    <button type="button" class="primary small" (click)="openModal()">{{ notes().length ? '管理' : '新增' }}</button>
+  </div>
+  @if (activeNotes().length) {
+    <ul class="bar-list" (click)="openModal()" title="看細項">
+      @for (n of activeNotes(); track n.id) {
+        <li>
+          <span class="num date">{{ md(n.eventDate) }}</span>
+          <span class="title">{{ n.title }}</span>
+        </li>
+      }
+    </ul>
+  } @else if (loaded() && !researching() && !pendingCount()) {
+    <p class="muted small empty-line">還沒有 AI 參考中的大事。發生國安基金進場、央行意外升降息這類事，按「新增」打一句話請 AI 查。</p>
+  }
+</section>
+
+@if (open()) {
+  <div class="modal-backdrop" (click)="closeModal()"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="notes-title">
+    <div class="modal-head">
+      <h2 id="notes-title">市場大事</h2>
+      <small class="muted">確認後，AI 寫報告與回答問題時會參考</small>
+      <button type="button" class="close" (click)="closeModal()" aria-label="關閉">✕</button>
+    </div>
+    <div class="modal-body">
+    <form class="ask" (ngSubmit)="research()">
+      <input
+        type="text"
+        name="query"
+        [(ngModel)]="query"
+        maxlength="300"
+        placeholder="打一句話讓 AI 查，例如：國安基金進場"
+        aria-label="請 AI 查的大事"
+        [disabled]="busy() || researching()"
+      />
+      <button type="submit" class="primary" [disabled]="!query.trim() || busy() || researching()">請 AI 查</button>
+    </form>
+    <p class="hint muted">
+      AI 會上網查日期、細項與來源（約 3～5 分鐘），查完是「待確認」，你看過按確認才會生效。
+      <button type="button" class="link" (click)="startNew()">不用 AI，自己填</button>
+    </p>
+
+    @if (error()) {
+      <p class="error">● {{ error() }}</p>
+    }
+
+    @if (editing() === 'new') {
+      <ng-container *ngTemplateOutlet="form; context: { confirm: false }" />
+    }
+
+    @if (loaded() && !notes().length && editing() !== 'new') {
+      <p class="muted empty">還沒有記任何大事。</p>
+    }
+
+    <ul class="list">
+      @for (n of visible(); track n.id) {
+        @let st = stateOf(n);
+        <li [class]="st">
+          @if (editing() === n.id) {
+            <ng-container *ngTemplateOutlet="form; context: { confirm: st === 'pending' }" />
+          } @else {
+            <div class="row">
+              <span class="tag" [class]="st">{{ stateLabels[st] }}</span>
+              @if (st === 'researching' || st === 'failed') {
+                <b class="title">「{{ n.query }}」</b>
+              } @else {
+                <span class="num date">{{ md(n.eventDate) }}（{{ weekday(n.eventDate) }}）</span>
+                <b class="title">{{ n.title }}</b>
+              }
+            </div>
+
+            @if (st === 'researching') {
+              <p class="muted small">AI 正在上網查，查完會自動更新…</p>
+            }
+            @if (isExpanded(n) && n.detail && st !== 'researching' && st !== 'failed') {
+              <p class="detail">{{ n.detail }}</p>
+            }
+            @if (n.aiComment && (isExpanded(n) || st === 'failed')) {
+              <p class="comment small">AI：{{ n.aiComment }}</p>
+            }
+            @if (isExpanded(n) && n.sources.length && st !== 'failed') {
+              <p class="sources small">
+                來源：
+                @for (s of n.sources; track s.url; let last = $last) {
+                  <a [href]="s.url" target="_blank" rel="noopener noreferrer">{{ s.title || s.url }}</a>{{ last ? '' : '、' }}
+                }
+              </p>
+            }
+
+            <div class="foot">
+              @if (n.validUntil && st !== 'failed' && st !== 'researching') {
+                <small class="muted">AI 參考到 {{ md(n.validUntil) }}</small>
+              }
+              @if (st !== 'pending' && st !== 'researching' && st !== 'failed' && (n.detail || n.sources.length || n.aiComment)) {
+                <button type="button" class="link" (click)="toggle(n)">{{ isExpanded(n) ? '收起' : '看細項' }}</button>
+              }
+              <span class="actions">
+                @if (st === 'pending') {
+                  <button type="button" class="primary small" (click)="confirm(n)" [disabled]="busy()">確認</button>
+                }
+                @if (st === 'failed') {
+                  <button type="button" class="ghost small" (click)="startNew(n.query ?? '')">自己填</button>
+                } @else if (st !== 'researching') {
+                  <button type="button" class="ghost small" (click)="startEdit(n)">修改</button>
+                }
+                @if (st !== 'researching') {
+                  <button type="button" class="ghost small danger" (click)="remove(n)">
+                    {{ deleting() === n.id ? '確定刪除？' : '刪除' }}
+                  </button>
+                }
+              </span>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (expiredCount()) {
+      <button type="button" class="link" (click)="showExpired.set(!showExpired())">
+        {{ showExpired() ? '收起已過期的' : '顯示已過期的 ' + expiredCount() + ' 筆' }}
+      </button>
+    }
+    </div>
+  </div>
+}
+
+<ng-template #form let-confirm="confirm">
+  <form class="edit" (ngSubmit)="save(confirm)">
+    <label class="field"
+      ><span>日期</span><input type="date" name="eventDate" [(ngModel)]="draft.eventDate" required
+    /></label>
+    <label class="field stack"
+      ><span>標題</span
+      ><input type="text" name="title" [(ngModel)]="draft.title" maxlength="200" placeholder="例如：國安基金宣布進場護盤" required
+    /></label>
+    <label class="field stack"
+      ><span>細項（選填）</span
+      ><textarea name="detail" [(ngModel)]="draft.detail" maxlength="2000" rows="3" placeholder="誰、做了什麼、為什麼"></textarea>
+    </label>
+    <label class="field"
+      ><span>AI 參考到</span><input type="date" name="validUntil" [(ngModel)]="draft.validUntil"
+    /></label>
+    <div class="edit-actions">
+      <button type="button" class="ghost small" (click)="cancel()" [disabled]="busy()">取消</button>
+      <button type="submit" class="primary small" [disabled]="busy()">{{ confirm ? '儲存並確認' : '儲存' }}</button>
+    </div>
+  </form>
+</ng-template>

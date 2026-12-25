@@ -1,0 +1,151 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card h2 {
+  margin: 0 0 10px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+
+  @media (max-width: 720px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+
+  .label {
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .big {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  small {
+    font-size: 0.75rem;
+  }
+}
+
+.bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 5.5em 1fr 3.5em auto;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 0.875rem;
+  }
+
+  li.few {
+    opacity: 0.55;
+  }
+}
+
+.bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--raised);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+}
+
+.bar-value {
+  text-align: right;
+  font-weight: 600;
+}
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  white-space: nowrap;
+
+  th,
+  td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+  }
+
+  th:first-child,
+  td:first-child,
+  td:nth-child(2) {
+    text-align: left;
+  }
+
+  th {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  tr.few td {
+    color: var(--text-muted);
+  }
+
+  tr.group-start td {
+    border-top: 2px solid var(--line);
+  }
+
+  a {
+    color: var(--text);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+}
+
+.row-between {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+
+  h2 {
+    margin: 0 0 10px;
+  }
+}
+
+.more {
+  color: var(--accent);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.warn {
+  color: #f2994a;
+}
+
+.small {
+  font-size: 0.8125rem;
+}
+
+.muted {
+  color: var(--text-muted);
+}

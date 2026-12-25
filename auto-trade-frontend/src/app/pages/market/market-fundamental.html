@@ -1,0 +1,243 @@
+<app-stock-picker (selected)="onSelect($event)" />
+<app-stock-tabs />
+
+@if (!stockId()) {
+  <div class="notice">
+    輸入股票代號查看本益比河流圖、估值位置與月營收成長。ETF 沒有本益比與月營收。
+  </div>
+} @else {
+  <div class="layout">
+    <section class="card main">
+      <div class="title-row">
+        <h2>
+          <span class="num">{{ stockId() }}</span>
+          {{ info().data?.name ?? '' }}
+        </h2>
+        @if (info().data?.industry) {
+          <span class="muted">{{ info().data?.industry }}</span>
+        }
+      </div>
+      <p class="hint">
+        河流圖：把股價換算成每股盈餘（或每股淨值），再乘上這檔股票過去常見的倍數。股價靠近下面幾條帶代表相對便宜、靠近上面代表相對貴。只跟自己的歷史比，不同產業不能直接比。
+      </p>
+      <div class="seg small" role="group" aria-label="河流圖類型">
+        @for (o of fields; track o.value) {
+          <button type="button" [class.on]="field() === o.value" (click)="field.set(o.value)">
+            {{ o.label }}
+          </button>
+        }
+      </div>
+      @if (bars().loading || valuation().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (bars().error || valuation().error) {
+        <p class="error">● {{ bars().error ?? valuation().error }}</p>
+      } @else if (river(); as r) {
+        <app-band-chart
+          [dates]="r.dates"
+          [close]="r.close"
+          [bands]="r.bands"
+          [labels]="riverLabels()"
+          [height]="riverHeight"
+        />
+        <p class="hint muted">
+          帶的倍數是近 {{ r.years }} 年{{ field() === 'per' ? '本益比' : '股價淨值比' }}的
+          10%、25%、50%、75%、90% 分位數。{{
+            field() === 'per'
+              ? '本益比用近四季獲利計算，獲利變動時整條河會跟著上下移動；虧損的期間沒有本益比。'
+              : '淨值比適合景氣循環股、金融股，獲利波動大時比本益比穩定。'
+          }}
+        </p>
+      } @else {
+        <p class="muted">
+          沒有足夠的{{
+            field() === 'per' ? '本益比' : '股價淨值比'
+          }}資料（ETF、虧損中的公司沒有本益比）。
+        </p>
+      }
+    </section>
+
+    <div class="side rail">
+      <section class="card">
+        <h2>估值位置</h2>
+        <p class="hint">跟自己過去比：位置是「現在比過去幾 % 的日子還高」</p>
+        @if (valuation().loading) {
+          <p class="loading">載入中…</p>
+        } @else if (valuationSummary(); as v) {
+          <dl class="summary">
+            <div class="group">本益比</div>
+            @if (v.per; as p) {
+              <div class="row">
+                <dt>目前</dt>
+                <dd>{{ p.value.toFixed(2) }} 倍</dd>
+              </div>
+              <div class="row">
+                <dt>近 {{ p.years }} 年位置</dt>
+                <dd>{{ p.pct?.toFixed(0) }}%（{{ p.zone }}）</dd>
+              </div>
+            } @else {
+              <div class="row">
+                <dt>目前</dt>
+                <dd class="muted">—（ETF 或虧損）</dd>
+              </div>
+            }
+            <div class="group">股價淨值比</div>
+            @if (v.pbr; as p) {
+              <div class="row">
+                <dt>目前</dt>
+                <dd>{{ p.value.toFixed(2) }} 倍</dd>
+              </div>
+              <div class="row">
+                <dt>近 {{ p.years }} 年位置</dt>
+                <dd>{{ p.pct?.toFixed(0) }}%（{{ p.zone }}）</dd>
+              </div>
+            } @else {
+              <div class="row">
+                <dt>目前</dt>
+                <dd class="muted">—</dd>
+              </div>
+            }
+            <div class="group">殖利率</div>
+            <div class="row">
+              <dt>目前</dt>
+              <dd>{{ v.dividendYield === null ? '—' : v.dividendYield.toFixed(2) + '%' }}</dd>
+            </div>
+            @if (v.yieldPct !== null) {
+              <div class="row">
+                <dt>歷史位置</dt>
+                <dd>{{ v.yieldPct.toFixed(0) }}%<span class="muted">（越高越便宜）</span></dd>
+              </div>
+            }
+            <div class="row">
+              <dt>資料日</dt>
+              <dd class="muted">{{ v.date }}</dd>
+            </div>
+          </dl>
+        } @else {
+          <p class="muted">沒有資料。</p>
+        }
+      </section>
+
+      <section class="card">
+        <h2>營收成長</h2>
+        <p class="hint">每月 10 日前公布上個月營收，是最快反映生意好壞的數字</p>
+        @if (revenue().loading) {
+          <p class="loading">載入中…</p>
+        } @else if (revSummary(); as s) {
+          <dl class="summary">
+            <div class="group">{{ s.label }}</div>
+            <div class="row">
+              <dt>營收</dt>
+              <dd>
+                {{ f.yi(s.last.revenue) }}
+                @if (s.last.high36) {
+                  <span class="new-high">36 個月新高</span>
+                }
+              </dd>
+            </div>
+            <div class="row">
+              <dt>月增率</dt>
+              <dd class="{{ f.trend(s.last.mom) }}">{{ f.pct(s.last.mom, 1) }}</dd>
+            </div>
+            <div class="row">
+              <dt>年增率</dt>
+              <dd class="{{ f.trend(s.last.yoy) }}">{{ f.pct(s.last.yoy, 1) }}</dd>
+            </div>
+            <div class="row">
+              <dt>今年累計年增率</dt>
+              <dd class="{{ f.trend(s.last.ytdYoy) }}">{{ f.pct(s.last.ytdYoy, 1) }}</dd>
+            </div>
+            <div class="group">成長趨勢</div>
+            <div class="row">
+              <dt>近 3 個月平均年增</dt>
+              <dd class="{{ f.trend(s.yoy3) }}">{{ f.pct(s.yoy3, 1) }}</dd>
+            </div>
+            <div class="row">
+              <dt>近 12 個月平均年增</dt>
+              <dd class="{{ f.trend(s.yoy12) }}">{{ f.pct(s.yoy12, 1) }}</dd>
+            </div>
+            @if (s.trend) {
+              <div class="row">
+                <dt>判讀</dt>
+                <dd>{{ s.trend }}</dd>
+              </div>
+            }
+            <div class="row">
+              <dt>近 12 個月創新高</dt>
+              <dd>{{ s.highs12 }} 次</dd>
+            </div>
+          </dl>
+        } @else {
+          <p class="muted">沒有資料（ETF 沒有月營收）。</p>
+        }
+      </section>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card wide">
+      <h2>月營收趨勢</h2>
+      <p class="hint">
+        柱狀是每月營收（右軸），線是年增率（左軸）；亮色柱子是創 36
+        個月新高的月份。單月容易受工作天數、出貨時點影響，看趨勢比看單月準。
+      </p>
+      @if (revenue().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (revenue().error) {
+        <p class="error">● {{ revenue().error }}</p>
+      } @else if (revChart().length) {
+        <app-revenue-chart [rows]="revChart()" [height]="300" />
+      } @else {
+        <p class="muted">沒有資料（ETF 沒有月營收）。</p>
+      }
+    </section>
+
+    <section class="card narrow">
+      <h2>月營收明細</h2>
+      <p class="hint">單位：億元。累計是今年 1 月到該月，跟去年同期比</p>
+      @if (revTable().length) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>月份</th>
+                <th>營收</th>
+                <th>月增</th>
+                <th>年增</th>
+                <th>累計年增</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of revTable(); track m.year * 100 + m.month) {
+                <tr>
+                  <td class="num">
+                    {{ m.year }}-{{ month(m.month) }}
+                    @if (m.high36) {
+                      <span class="new-high" title="36 個月新高">新高</span>
+                    }
+                  </td>
+                  <td class="num">{{ f.yiNum(m.revenue) }}</td>
+                  <td class="num {{ f.trend(m.mom) }}">{{ f.pct(m.mom, 1) }}</td>
+                  <td class="num {{ f.trend(m.yoy) }}">{{ f.pct(m.yoy, 1) }}</td>
+                  <td class="num {{ f.trend(m.ytdYoy) }}">{{ f.pct(m.ytdYoy, 1) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (!revenue().loading) {
+        <p class="muted">沒有資料。</p>
+      }
+    </section>
+  </div>
+
+  <p class="attribution">
+    資料來源：<a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind</a
+    >。僅供參考，不構成投資建議。圖表：<a
+      href="https://www.tradingview.com/"
+      target="_blank"
+      rel="noopener"
+      >TradingView Lightweight Charts™</a
+    >（Copyright © 2025 TradingView, Inc.）<br />
+    本益比、淨值比、殖利率每個交易日更新；月營收每月 10 日前公布。
+  </p>
+}

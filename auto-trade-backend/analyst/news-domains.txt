@@ -1,0 +1,37 @@
+# AI 可以用 WebFetch 打開的新聞網站（固定名單），另外會加上資料包新聞連結實際出現的網域
+# 一行一個網域；改這份名單就能調整 AI 能讀的新聞來源
+udn.com
+money.udn.com
+cnyes.com
+news.cnyes.com
+ctee.com.tw
+ettoday.net
+finance.ettoday.net
+moneydj.com
+chinatimes.com
+ltn.com.tw
+ec.ltn.com.tw
+cna.com.tw
+businesstoday.com.tw
+wealth.com.tw
+cmoney.tw
+ftnn.com.tw
+news.tvbs.com.tw
+tw.stock.yahoo.com
+tw.news.yahoo.com
+technews.tw
+digitimes.com.tw
+reuters.com
+www.reuters.com
+cnbc.com
+www.cnbc.com
+marketwatch.com
+www.marketwatch.com
+finance.yahoo.com
+seekingalpha.com
+benzinga.com
+www.benzinga.com
+investing.com
+www.investing.com
+fool.com
+www.fool.com

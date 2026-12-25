@@ -1,0 +1,73 @@
+<section class="login">
+  <h2>{{ mode() === 'login' ? '登入 Auto Trade' : '註冊帳號' }}</h2>
+
+  <form (ngSubmit)="submit()" class="form">
+    <label for="username">帳號</label>
+    <input
+      id="username"
+      name="username"
+      [(ngModel)]="username"
+      autocomplete="username"
+      autocapitalize="off"
+      spellcheck="false"
+      required
+    />
+    @if (mode() === 'register') {
+      <p class="field-hint">3～30 個字元，英文字母、數字與 _ . -</p>
+      <label for="displayName">暱稱（選填）</label>
+      <input id="displayName" name="displayName" [(ngModel)]="displayName" maxlength="50" />
+    }
+
+    <label for="password">密碼</label>
+    <input
+      id="password"
+      name="password"
+      type="password"
+      [(ngModel)]="password"
+      [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+      required
+    />
+    @if (mode() === 'register') {
+      <p class="field-hint">至少 8 個字元，不要用常見密碼或包含帳號</p>
+      <label for="confirm">再輸入一次密碼</label>
+      <input
+        id="confirm"
+        name="confirm"
+        type="password"
+        [(ngModel)]="confirm"
+        autocomplete="new-password"
+        required
+      />
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">● {{ error() }}</p>
+    }
+
+    <button type="submit" class="primary" [disabled]="busy() || !username.trim() || !password">
+      {{ busy() ? '處理中…' : mode() === 'login' ? '登入' : '註冊並登入' }}
+    </button>
+  </form>
+
+  <p class="switch">
+    @if (mode() === 'login') {
+      還沒有帳號？<button type="button" class="link" (click)="switchMode('register')">註冊</button>
+    } @else {
+      已經有帳號？<button type="button" class="link" (click)="switchMode('login')">登入</button>
+    }
+  </p>
+
+  <div class="divider"><span>或</span></div>
+
+  <app-google-sign-in-button (loggedIn)="onLoggedIn()" />
+
+  <ul class="perks">
+    <li>帳號密碼和 Google 可以互相綁定，登入後到「設定 › 帳號」設定，任一種都能登入同一個帳號</li>
+    <li>公司或學校網路擋 Google 時，請用帳號密碼登入</li>
+    <li>
+      忘記密碼：有綁 Google 的話，用 Google
+      登入後到帳號頁重設；沒有綁的話目前只能請管理員協助，建議兩種都綁
+    </li>
+    <li>登入狀態最長保留一天，每天凌晨 4 點會自動登出</li>
+  </ul>
+</section>

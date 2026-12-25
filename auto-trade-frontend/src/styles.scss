@@ -1,0 +1,100 @@
+/* ===== 全站主題：暗色 ===== */
+:root {
+  color-scheme: dark;
+
+  /* 底色由深到淺 */
+  --ink: #0e1420;
+  --panel: #151d2b;
+  --raised: #1c2638;
+  --line: #2a3650;
+
+  /* 文字 */
+  --text: #e7eaf0;
+  --text-muted: #8c97ab;
+
+  /* 主色：黃銅金 */
+  --accent: #d9a84e;
+  --accent-soft: rgba(217, 168, 78, 0.14);
+
+  /* 狀態色 */
+  --ok: #3ccf8e;
+  --danger: #f0505a;
+
+  /* 台股慣例：漲紅、跌綠 */
+  --price-up: #f0505a;
+  --price-down: #2fbf71;
+
+  --radius: 8px;
+  --radius-lg: 12px;
+  --bottom-nav-h: 60px;
+
+  --font-sans: 'IBM Plex Sans', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 數字等寬，報價對齊用 */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ===== 按鈕的滑過、按下效果（全站共用；元件自己有設定的以元件為準） ===== */
+button.primary,
+button.ghost,
+button.chip,
+button.danger-btn {
+  transition:
+    filter 0.15s,
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.05s;
+}
+
+button.primary:hover:not(:disabled),
+button.danger-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+button.ghost:hover:not(:disabled),
+button.chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button.primary:active:not(:disabled),
+button.ghost:active:not(:disabled),
+button.chip:active:not(:disabled),
+button.danger-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

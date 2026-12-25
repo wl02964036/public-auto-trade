@@ -1,0 +1,234 @@
+@if (needsToken) {
+  <div class="notice">
+    大盤資料由你的瀏覽器用你自己的 FinMind Token 直接查詢。請先到
+    <a routerLink="/settings/finmind">設定 › FinMind Token</a> 貼上 token（<a
+      routerLink="/guide/finmind"
+      >怎麼申請</a
+    >）。
+  </div>
+} @else {
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="選擇指數">
+      <button type="button" [class.on]="indexId() === 'TAIEX'" (click)="select('TAIEX')">
+        加權指數
+      </button>
+      <button type="button" [class.on]="indexId() === 'TPEx'" (click)="select('TPEx')">
+        櫃買指數
+      </button>
+    </div>
+    <span class="source"
+      >資料來源：{{ source === 'database' ? '資料庫（排程收集）' : 'FinMind（你的 token）' }}</span
+    >
+  </div>
+
+  <div class="layout">
+    <section class="card main">
+      @if (latest(); as l) {
+        <div class="stats">
+          <span class="big num {{ f.trend(l.change) }}">{{ f.price(l.bar.close) }}</span>
+          <span class="num {{ f.trend(l.change) }}"
+            >{{ f.signed(l.change, 2) }}（{{ f.pct(l.pct) }}）</span
+          >
+          <span
+            ><span class="label">成交金額</span
+            ><span class="num">{{ f.yi(l.bar.value) }}</span></span
+          >
+          <span class="muted num">{{ l.bar.date }}</span>
+        </div>
+      }
+      @if (bars().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (bars().error) {
+        <p class="error">● {{ bars().error }}</p>
+      } @else if (bars().data?.length) {
+        <div class="seg small" role="group" aria-label="K 線週期">
+          @for (o of intervals; track o.value) {
+            <button
+              type="button"
+              [class.on]="interval() === o.value"
+              (click)="interval.set(o.value)"
+            >
+              {{ o.label }}
+            </button>
+          }
+        </div>
+        <app-price-chart
+          [bars]="chartBars()"
+          volumeField="value"
+          [height]="380"
+          [visibleBars]="visibleBars()"
+        />
+        <p class="hint muted">
+          紅 K 收盤比開盤高、綠 K 比開盤低；線條是 5 / 20 / 60
+          日平均（約一週、一個月、一季），下方柱狀是成交金額。可拖曳、滾輪縮放。
+        </p>
+      } @else {
+        <p class="muted">沒有資料。</p>
+      }
+    </section>
+
+    <section class="card side">
+      <h2>盤後摘要</h2>
+      <p class="hint">三大法人、融資融券是全市場（上市＋上櫃），不分加權、櫃買</p>
+      @if (summary(); as s) {
+        <dl class="summary">
+          @if (s.inst; as i) {
+            <div class="group">三大法人買賣超（{{ i.date }}，億元）</div>
+            <div class="row">
+              <dt>外資</dt>
+              <dd class="{{ f.trend(i.foreign) }}">{{ f.signedYiNum(i.foreign) }}</dd>
+            </div>
+            <div class="row">
+              <dt>投信</dt>
+              <dd class="{{ f.trend(i.trust) }}">{{ f.signedYiNum(i.trust) }}</dd>
+            </div>
+            <div class="row">
+              <dt>自營商</dt>
+              <dd class="{{ f.trend(i.dealer) }}">{{ f.signedYiNum(i.dealer) }}</dd>
+            </div>
+            <div class="row">
+              <dt>合計</dt>
+              <dd class="{{ f.trend(i.total) }}">
+                <b>{{ f.signedYiNum(i.total) }}</b>
+              </dd>
+            </div>
+          }
+          @if (s.inst20; as t) {
+            <div class="group">近 {{ t.days }} 個交易日累計（億元）</div>
+            <div class="row">
+              <dt>外資</dt>
+              <dd class="{{ f.trend(t.foreign) }}">{{ f.signedYiNum(t.foreign) }}</dd>
+            </div>
+            <div class="row">
+              <dt>投信</dt>
+              <dd class="{{ f.trend(t.trust) }}">{{ f.signedYiNum(t.trust) }}</dd>
+            </div>
+            <div class="row">
+              <dt>三大法人合計</dt>
+              <dd class="{{ f.trend(t.total) }}">{{ f.signedYiNum(t.total) }}</dd>
+            </div>
+          }
+          @if (s.margin; as m) {
+            <div class="group">融資融券（{{ m.date }}）</div>
+            <div class="row">
+              <dt>融資餘額</dt>
+              <dd>{{ f.yi(m.marginMoney) }}</dd>
+            </div>
+            <div class="row">
+              <dt>融資增減</dt>
+              <dd class="{{ f.trend(m.moneyChange) }}">{{ f.signedYi(m.moneyChange) }}</dd>
+            </div>
+            @if (s.money20 !== null) {
+              <div class="row">
+                <dt>融資近 20 日增減</dt>
+                <dd class="{{ f.trend(s.money20) }}">{{ f.signedYi(s.money20) }}</dd>
+              </div>
+            }
+            <div class="row">
+              <dt>融券餘額</dt>
+              <dd>{{ m.shortBalance?.toLocaleString('zh-TW') ?? '—' }} 張</dd>
+            </div>
+            <div class="row">
+              <dt>融券增減</dt>
+              <dd class="{{ f.trend(m.shortChange) }}">{{ f.signed(m.shortChange) }} 張</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <p class="muted">沒有資料。</p>
+      }
+    </section>
+  </div>
+
+  <div class="layout">
+    <section class="card wide">
+      <h2>三大法人買賣超（大盤）</h2>
+      <p class="hint">法人買進減賣出，紅色是買超、綠色是賣超（單位：億元）</p>
+      @if (institutional().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (institutional().error) {
+        <p class="error">● {{ institutional().error }}</p>
+      } @else if (instTotals().length) {
+        <app-series-chart [points]="instTotals()" kind="bars" [height]="160" [format]="yiFormat" />
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>外資</th>
+                <th>投信</th>
+                <th>自營商</th>
+                <th>合計</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of instRecent(); track d.date) {
+                <tr>
+                  <td class="num">{{ d.date.slice(5) }}</td>
+                  <td class="num {{ f.trend(d.foreign) }}">{{ f.signedYiNum(d.foreign) }}</td>
+                  <td class="num {{ f.trend(d.trust) }}">{{ f.signedYiNum(d.trust) }}</td>
+                  <td class="num {{ f.trend(d.dealer) }}">{{ f.signedYiNum(d.dealer) }}</td>
+                  <td class="num {{ f.trend(d.total) }}">{{ f.signedYiNum(d.total) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">沒有資料。</p>
+      }
+    </section>
+
+    <section class="card narrow">
+      <h2>融資融券（大盤）</h2>
+      <p class="hint">融資是借錢買股、融券是借股票賣；融資餘額快速增加代表散戶追價、風險升高</p>
+      @if (margin().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (margin().error) {
+        <p class="error">● {{ margin().error }}</p>
+      } @else if (marginMoney().length) {
+        <app-series-chart [points]="marginMoney()" kind="line" [height]="160" [format]="yiFormat" />
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>融資（億）</th>
+                <th>增減</th>
+                <th>融券（張）</th>
+                <th>增減</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of marginRecent(); track d.date) {
+                <tr>
+                  <td class="num">{{ d.date.slice(5) }}</td>
+                  <td class="num">{{ f.yiNum(d.marginMoney) }}</td>
+                  <td class="num {{ f.trend(d.moneyChange) }}">
+                    {{ f.signedYiNum(d.moneyChange) }}
+                  </td>
+                  <td class="num">{{ d.shortBalance?.toLocaleString('zh-TW') ?? '—' }}</td>
+                  <td class="num {{ f.trend(d.shortChange) }}">{{ f.signed(d.shortChange) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">沒有資料。</p>
+      }
+    </section>
+  </div>
+
+  <p class="attribution">
+    資料來源：<a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind</a
+    >。僅供參考，不構成投資建議。圖表：<a
+      href="https://www.tradingview.com/"
+      target="_blank"
+      rel="noopener"
+      >TradingView Lightweight Charts™</a
+    >（Copyright © 2025 TradingView, Inc.）<br />
+    盤後資料更新時間（週一至五）：股價約 17:30、三大法人約 20:00、融資融券約 21:00。盤中即時報價需要
+    FinMind 付費方案，所以這裡顯示的是最近一個交易日的收盤資料。
+  </p>
+}

@@ -1,0 +1,99 @@
+spring:
+  application:
+    name: auto-trade-backend
+
+  # ===== 資料庫 =====
+  # 帳號密碼一律不寫在這裡，由下列其中一種方式提供：
+  #   1. 本機開發：application-local.yml（已被 .gitignore 排除，不會上傳 GitHub）
+  #   2. Render 正式環境：環境變數 SPRING_DATASOURCE_URL / SPRING_DATASOURCE_USERNAME / SPRING_DATASOURCE_PASSWORD
+  datasource:
+    hikari:
+      # Neon 免費版沒有連線時會自動休眠以節省運算額度，
+      # 所以閒置時不保留連線（minimum-idle: 0），閒置 2 分鐘就關閉
+      minimum-idle: 0
+      maximum-pool-size: 5
+      idle-timeout: 120000
+      connection-timeout: 20000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 資料表一律由 Flyway 建立，Hibernate 只負責檢查是否一致
+      ddl-auto: validate
+
+  mvc:
+    # 錯誤回應使用標準 Problem Details 格式，前端可以從 detail 取得錯誤原因
+    problemdetails:
+      enabled: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  # Render 會用 PORT 環境變數指定埠號，本機沒有設定時用 8080
+  port: ${PORT:8080}
+
+app:
+  jobs:
+    # local：排程在這個程式裡執行（本機開發）；github：由 GitHub Actions 執行（Render 正式環境設 APP_JOBS_MODE=github）
+    mode: ${APP_JOBS_MODE:local}
+    # 寫進執行紀錄的執行者名稱
+    runner: ${APP_JOBS_RUNNER:local}
+  github:
+    # 後台「立即執行」用來啟動 GitHub Actions 的 fine-grained token（只開這個 repo 的 Actions 讀寫）
+    token: ${APP_GITHUB_TOKEN:}
+    # 排程搬到公開 repo 後，在 Render 設 APP_GITHUB_REPO=wl02964036/public-auto-trade
+    repo: ${APP_GITHUB_REPO:wl02964036/automated-trading-system}
+    workflow: collect.yml
+    ref: main
+  # app.runner.job / app.runner.run-id：只有 GitHub Actions 執行單一工作時才設定
+  # （環境變數 APP_RUNNER_JOB / APP_RUNNER_RUN_ID，見 application-runner.yml 與 collect.yml）
+  finmind:
+    # 管理員自己的 FinMind token（只用在排程，資料只給管理員看）。環境變數：APP_FINMIND_TOKEN
+    token: ${APP_FINMIND_TOKEN:}
+    # 每次請求間隔，免費會員每小時 600 次
+    request-interval: 1200ms
+  push:
+    # Web Push 的 VAPID 金鑰（設定 › 通知 › 管理員可以在瀏覽器產生）。只放 Render
+    vapid-public-key: ${APP_PUSH_VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${APP_PUSH_VAPID_PRIVATE_KEY:}
+    subject: ${APP_PUSH_SUBJECT:https://wl02964036.github.io/automated-trading-system/}
+  finnhub:
+    # finnhub 金鑰（美股新聞）。環境變數：APP_FINNHUB_KEY（GitHub Secret FINNHUB_API_KEY）
+    key: ${APP_FINNHUB_KEY:}
+  ecos:
+    # 韓國央行 ECOS 金鑰（KOSPI 定案用）；沒設就用官方試用金鑰 sample（只查最近 14 天）。環境變數：APP_ECOS_KEY
+    key: ${APP_ECOS_KEY:}
+  fred:
+    # FRED 官方 API 金鑰（海外行情定案用；免費申請）。環境變數：APP_FRED_KEY
+    key: ${APP_FRED_KEY:}
+  # 由 Maven 在打包時帶入 pom.xml 的版本號
+  version: '@project.version@'
+  cors:
+    # 允許呼叫 API 的前端網址；部署到 GitHub Pages 後要加上 https://<帳號>.github.io
+    # 也可以用環境變數覆寫：APP_CORS_ALLOWED_ORIGINS=http://localhost:4200,https://xxx.github.io
+    allowed-origins:
+      - http://localhost:4200
+  auth:
+    # Google OAuth 用戶端 ID（公開資訊，不是秘密）。環境變數：APP_AUTH_GOOGLE_CLIENT_ID
+    google-client-id: ${APP_AUTH_GOOGLE_CLIENT_ID:}
+    # 登入時自動成為管理員的 Google 帳號，逗號分隔。環境變數：APP_AUTH_ADMIN_EMAILS
+    admin-emails: ${APP_AUTH_ADMIN_EMAILS:}
+    # 簽發登入憑證 (JWT) 用的密鑰，至少 32 個字元，絕對不能外流。環境變數：APP_AUTH_JWT_SECRET
+    jwt-secret: ${APP_AUTH_JWT_SECRET:}
+    # 登入憑證最長有效時間
+    token-ttl: 24h
+    # 每天這個時間（台灣時間）所有登入一律失效、需要重新登入，避免同一個憑證一直掛著
+    daily-logout-time: "04:00"
+    time-zone: Asia/Taipei
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    # 不讓 /actuator/health 去查資料庫，避免外部監控定時 ping 時把 Neon 叫醒
+    db:
+      enabled: false

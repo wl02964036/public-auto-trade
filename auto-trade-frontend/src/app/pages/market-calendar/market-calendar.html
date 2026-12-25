@@ -1,0 +1,120 @@
+<div class="head">
+  <div>
+    <h1>行事曆</h1>
+    <p class="muted">
+      會影響股價的事：你記的市場大事，以及除權息、股利入帳、法說會、月營收與財報公布期限、休市、FOMC、美國 CPI、央行理監事會、選舉。
+    </p>
+  </div>
+  <button type="button" class="ghost" (click)="load()" [disabled]="loading()">
+    {{ loading() ? '整理中…' : '重新整理' }}
+  </button>
+</div>
+
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+}
+
+<app-market-notes />
+
+@if (cashFlow().length) {
+  <section class="card cash">
+    <div class="title-row">
+      <h2>持股接下來的現金股利（預估）</h2>
+      <b class="num total">{{ money(cashTotal()) }} 元</b>
+    </div>
+    <ul class="cash-list">
+      @for (c of cashFlow(); track c.stockId + c.date) {
+        <li>
+          <span class="num date">{{ monthDay(c.date) }}</span>
+          <a class="stock" [routerLink]="['/market/stock/overview']" [queryParams]="{ stock: c.stockId }">
+            <span class="num">{{ c.stockId }}</span> {{ c.name ?? '' }}
+          </a>
+          <span class="muted num">{{ c.shares.toLocaleString('zh-TW') }} 股 × {{ c.perShare }}</span>
+          <b class="num">{{ money(c.cash) }}</b>
+          @if (!c.paid) {
+            <small class="muted">除息日，發放日未定</small>
+          }
+        </li>
+      }
+    </ul>
+    <p class="hint muted">用現在的股數估；除息前買賣會不一樣。單次 2 萬元以上扣二代健保 2.11%，匯費另計。</p>
+  </section>
+}
+
+<div class="chips" role="group" aria-label="篩選">
+  @for (f of filters; track f.value) {
+    <button type="button" class="chip" [class.on]="filter() === f.value" (click)="setFilter(f.value)">
+      {{ f.label }} <span class="num count">{{ counts()[f.value] }}</span>
+    </button>
+  }
+  @if (pastCount()) {
+    <button type="button" class="link" (click)="showPast.set(!showPast())">
+      {{ showPast() ? '隱藏已過的' : '顯示這個月已過的（' + pastCount() + '）' }}
+    </button>
+  }
+</div>
+
+@if (!data() && loading()) {
+  <p class="loading">載入中…</p>
+} @else if (data() && !days().length) {
+  <div class="notice">
+    @if (!data()!.events.length) {
+      還沒有資料：行事曆排程每個平日 06:25 更新，也可以到「排程列表」立即執行「行事曆」。
+    } @else {
+      這個篩選下沒有接下來的事件。
+    }
+  </div>
+} @else {
+  <div class="days">
+    @for (d of days(); track d.date) {
+      <section class="day" [class.past]="d.date < today" [class.today]="d.date === today">
+        <header>
+          <span class="num md">{{ monthDay(d.date) }}</span>
+          <span class="wd" [class.weekend]="isWeekend(d.weekday)">週{{ d.weekday }}</span>
+          @if (d.date === today) {
+            <span class="today-tag">今天</span>
+          }
+        </header>
+        <ul>
+          @for (e of d.events; track e.kind + (e.stockId ?? '') + e.title) {
+            <li>
+              <span class="tag {{ group(e.kind) }}">{{ labels[e.kind] }}</span>
+              <div class="body">
+                <div class="line">
+                  @if (e.stockId) {
+                    <a class="stock" [routerLink]="['/market/stock/overview']" [queryParams]="{ stock: e.stockId }">
+                      <span class="num">{{ e.stockId }}</span> {{ e.name ?? '' }}
+                    </a>
+                  }
+                  <span class="title">{{ e.stockId ? (e.kind === 'CONFERENCE' ? '' : e.title) : e.title }}</span>
+                  @if (e.time) {
+                    <span class="muted time">{{ e.time }}</span>
+                  }
+                  @if (relation(e); as r) {
+                    <span class="rel" [class.held]="e.held">{{ r }}</span>
+                  }
+                </div>
+                @if (e.detail) {
+                  <p class="detail">{{ e.detail }}</p>
+                }
+                @if (estimate(e); as cash) {
+                  <p class="detail est">你有 {{ e.shares!.toLocaleString('zh-TW') }} 股，約 {{ money(cash) }} 元（未扣二代健保）</p>
+                }
+              </div>
+              @if (e.url) {
+                <a class="src muted" [href]="e.url" target="_blank" rel="noopener">來源</a>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+}
+
+<p class="foot muted">
+  @if (data()?.updatedAt) {
+    更新於 {{ data()!.updatedAt }}。
+  }
+  除權息來自 FinMind、法說會來自公開資訊觀測站，總經時程來自聯準會、美國勞工統計局、中央銀行公布的日程（每年更新）。月營收、財報是法定期限，公司可能提早公布。
+</p>

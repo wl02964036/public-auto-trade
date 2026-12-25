@@ -1,0 +1,102 @@
+<div class="help">
+  <button type="button" class="help-toggle" [attr.aria-expanded]="showHelp() || !messages()?.length" (click)="showHelp.set(!showHelp())">
+    ⓘ 怎麼用
+  </button>
+  @if (showHelp() || messages()?.length === 0) {
+    <p class="help-text">
+      問 AI 分析師任何跟你的持股、自選股、候選股有關的問題。Claude 會讀<a routerLink="/schedules/pack">資料包</a>和最近幾則對話後回答，約
+      2～5 分鐘，好了會推播通知（要先在「設定 › 通知」開啟）。一次一題，每天最多 20 題。回答僅供參考。
+    </p>
+  }
+</div>
+
+@if (messages() === null) {
+  @if (!error()) {
+    <p class="loading">載入中…</p>
+  }
+} @else {
+  <section class="thread" aria-label="對話">
+    @if (!messages()!.length) {
+      <p class="empty muted">還沒有對話。可以從下面的範例開始：</p>
+      <div class="examples">
+        @for (q of examples; track q) {
+          <button type="button" class="chip" (click)="useExample(q)">{{ q }}</button>
+        }
+      </div>
+    }
+    @for (it of items(); track it.key) {
+      @switch (it.kind) {
+        @case ('date') {
+          <div class="day" role="separator"><span>{{ it.label }}</span></div>
+        }
+        @case ('me') {
+          <div class="row me">
+            <small class="time">{{ it.m.createdAt | date: 'HH:mm' }}</small>
+            <div class="bubble">{{ it.m.question }}</div>
+          </div>
+        }
+        @case ('ai') {
+          <div class="row ai">
+            <span class="avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                <path d="M12 3l2.2 4.8L19 10l-4.8 2.2L12 17l-2.2-4.8L5 10l4.8-2.2z" />
+              </svg>
+            </span>
+            @switch (it.m.status) {
+              @case ('QUEUED') {
+                <div class="bubble thinking">
+                  <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  思考中，約 2～5 分鐘，好了會推播通知，可以先離開這頁
+                </div>
+              }
+              @case ('FAILED') {
+                <div class="bubble failed">沒有回答成功：{{ it.m.error || '原因不明' }}。可以再問一次。</div>
+              }
+              @default {
+                <div class="bubble"><app-rich-text [text]="it.m.answer" /></div>
+                <small class="time">{{ it.m.answeredAt | date: 'HH:mm' }}</small>
+              }
+            }
+          </div>
+        }
+      }
+    }
+    <div class="thread-end"></div>
+  </section>
+}
+
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+}
+
+<div class="composer">
+  <textarea
+    #box
+    rows="1"
+    [maxlength]="maxLength"
+    [(ngModel)]="draft"
+    (ngModelChange)="grow(box)"
+    (keydown)="onKey($event)"
+    [disabled]="waiting()"
+    [placeholder]="waiting() ? '等上一題回答中…' : '輸入問題，例如：2330 現在可以加碼嗎？'"
+    aria-label="問題"
+  ></textarea>
+  <button
+    type="button"
+    class="send"
+    [disabled]="!draft.trim() || waiting() || sending()"
+    (click)="send()"
+    [attr.aria-label]="sending() ? '送出中' : '送出'"
+  >
+    @if (sending()) {
+      <span class="spinner" aria-hidden="true"></span>
+    } @else {
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+        <path d="M3.4 20.4l17.4-7.5c.8-.4.8-1.5 0-1.8L3.4 3.6c-.7-.3-1.4.2-1.4.9L2 9.1c0 .5.4.9.9 1l12.6 1.9-12.6 1.9c-.5.1-.9.5-.9 1l.1 4.6c0 .7.7 1.2 1.3.9z" />
+      </svg>
+    }
+  </button>
+</div>
+@if (draft.length > maxLength * 0.8) {
+  <small class="count muted num">{{ draft.length }}／{{ maxLength }}</small>
+}

@@ -1,0 +1,188 @@
+<app-stock-picker (selected)="onSelect($event)" />
+
+@if (!stockId()) {
+  <div class="notice">
+    輸入股票代號查看最近出現的技術訊號，以及每個訊號在這檔股票過去 3 年的實際表現。
+  </div>
+} @else if (bars().loading) {
+  <p class="loading">載入中…</p>
+} @else if (bars().error) {
+  <p class="error">● {{ bars().error }}</p>
+} @else {
+  <div class="layout">
+    <section class="card main">
+      <div class="title-row">
+        <h2>
+          <span class="num">{{ stockId() }}</span>
+          {{ info().data?.name ?? '' }}
+          · 訊號歷史勝率
+        </h2>
+      </div>
+      <p class="hint">
+        過去 {{ table().years }} 年，每次出現訊號後持有
+        {{ horizon() }}
+        個交易日的結果。重點看「比基準」：基準是這檔股票隨便哪一天買進的上漲機率，訊號要明顯高於（看空訊號要明顯低於）基準才有參考價值。
+      </p>
+      <div class="seg small" role="group" aria-label="持有天數">
+        @for (h of horizons; track h) {
+          <button type="button" [class.on]="horizon() === h" (click)="horizon.set(h)">
+            {{ h }} 日後
+          </button>
+        }
+      </div>
+      <div class="table-wrap">
+        <table class="signal-table">
+          <thead>
+            <tr>
+              <th>訊號</th>
+              <th>次數</th>
+              <th>上漲機率</th>
+              <th>比基準</th>
+              <th>平均報酬</th>
+              <th>判讀</th>
+              <th>最近一次</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (table().base; as b) {
+              <tr class="base">
+                <td>基準（任一天買進）</td>
+                <td class="num">{{ b.n }}</td>
+                <td class="num">{{ b.upRate.toFixed(0) }}%</td>
+                <td class="num muted">—</td>
+                <td class="num {{ f.trend(b.avg) }}">{{ f.pct(b.avg, 2) }}</td>
+                <td class="muted">比較的標準</td>
+                <td></td>
+              </tr>
+            }
+            @for (r of table().rows; track r.id) {
+              <tr>
+                <td>
+                  <span class="dir" [class.up]="r.dir === 'bull'" [class.down]="r.dir === 'bear'">{{
+                    r.dir === 'bull' ? '▲' : '▼'
+                  }}</span>
+                  <span [title]="r.explain">{{ r.name }}</span>
+                </td>
+                <td class="num">{{ r.stats?.n ?? 0 }}</td>
+                <td class="num">{{ r.stats ? r.stats.upRate.toFixed(0) + '%' : '—' }}</td>
+                <td class="num {{ f.trend(r.edge) }}">
+                  {{ r.edge === null ? '—' : f.signed(r.edge, 0) }}
+                </td>
+                <td class="num {{ f.trend(r.stats?.avg) }}">
+                  {{ r.stats ? f.pct(r.stats.avg, 2) : '—' }}
+                </td>
+                <td>
+                  <span class="verdict {{ r.verdict.kind }}">{{ r.verdict.text }}</span>
+                </td>
+                <td class="num muted">{{ r.lastDate ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint muted">
+        「比基準」單位是百分點；相差 {{ edgeThreshold }} 個百分點以上才判讀為有差別，次數少於
+        {{ minSamples }}
+        次標為樣本少。過去的表現不代表未來，同一段行情可能連續出現好幾次訊號，實際的獨立樣本比次數少。滑鼠移到訊號名稱可以看定義。
+      </p>
+    </section>
+
+    <div class="side rail">
+      <section class="card">
+        <h2>目前警示</h2>
+        <p class="hint">最近 {{ recentDays }} 個交易日出現的訊號</p>
+        @if (recent().length) {
+          <ul class="alerts">
+            @for (a of recent(); track a.def.id + a.date) {
+              <li>
+                <span
+                  class="dir"
+                  [class.up]="a.def.dir === 'bull'"
+                  [class.down]="a.def.dir === 'bear'"
+                  >{{ a.def.dir === 'bull' ? '▲' : '▼' }}</span
+                >
+                <div>
+                  <b>{{ a.def.name }}</b>
+                  <span class="muted num">{{ a.date.slice(5) }}・收 {{ f.price(a.close) }}</span>
+                  <p class="muted">{{ a.def.explain }}</p>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">最近 {{ recentDays }} 個交易日沒有新訊號。</p>
+        }
+      </section>
+
+      <section class="card">
+        <h2>現在的狀態</h2>
+        <p class="hint">
+          不是買賣訊號，是值得留意的狀況。細節看<a
+            routerLink="/market/stock/technical"
+            [queryParams]="{ stock: stockId() }"
+            >技術分析</a
+          >。
+        </p>
+        @if (notes().length) {
+          <ul class="notes">
+            @for (n of notes(); track n.text) {
+              <li [class.up]="n.kind === 'bull'" [class.down]="n.kind === 'bear'">{{ n.text }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">資料不足。</p>
+        }
+      </section>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="card">
+      <h2>訊號時間軸</h2>
+      <p class="hint">
+        最近 60 個交易日每個訊號出現的日子（▲ 看多、▼ 看空）。滑鼠移到點上可以看日期與收盤價。
+      </p>
+      <div class="timeline-wrap">
+        <div class="timeline">
+          @for (row of timeline().rows; track row.id) {
+            <div class="t-name" [title]="row.explain">
+              <span class="dir" [class.up]="row.dir === 'bull'" [class.down]="row.dir === 'bear'">{{
+                row.dir === 'bull' ? '▲' : '▼'
+              }}</span>
+              {{ row.name }}
+            </div>
+            <div class="t-cells">
+              @for (c of row.cells; track $index) {
+                <span class="t-cell">
+                  @if (c) {
+                    <i
+                      class="dot"
+                      [class.up]="row.dir === 'bull'"
+                      [class.down]="row.dir === 'bear'"
+                      [title]="c.date + '・收 ' + f.price(c.close)"
+                    ></i>
+                  }
+                </span>
+              }
+            </div>
+            <div class="t-count num muted">{{ row.count || '' }}</div>
+          }
+          <div></div>
+          <div class="t-cells t-axis">
+            @for (d of timeline().days; track d.date) {
+              <span class="t-cell"
+                ><small>{{ d.label }}</small></span
+              >
+            }
+          </div>
+          <div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="attribution">
+    資料來源：<a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind</a
+    >。僅供參考，不構成投資建議。訊號都用收盤後的日 K 計算，股價約 17:30 更新。
+  </p>
+}

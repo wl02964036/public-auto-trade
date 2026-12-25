@@ -1,0 +1,355 @@
+@if (today()?.pendingRules) {
+  <a class="notice link-notice" routerLink="/analyst/reports">
+    AI 提出 {{ today()!.pendingRules }} 條規則等你核准 →
+  </a>
+}
+
+@if (failedJobs().length) {
+  <a class="alert" routerLink="/schedules/history">
+    <b>排程失敗：</b>{{ failedNames() }}。點這裡看執行紀錄 →
+  </a>
+}
+
+<!-- 大盤一句話 -->
+<section class="card market">
+  <div class="row-between">
+    <span class="muted small">
+      @if (report()?.forDate; as forDate) {
+        {{ dayLabel(forDate) }} {{ kinds[report()!.kind] }}・根據 {{ dayLabel(report()!.dataDate) }} 收盤
+      } @else {
+        {{ dayLabel(overview()?.dataDate ?? report()?.dataDate) }}
+        @if (report(); as r) {
+          {{ kinds[r.kind] }}
+        }
+      }
+    </span>
+    @if (overview()?.market?.institutionalYi; as inst) {
+      <span class="muted small num">
+        外資 {{ f.signed(inst.foreign ?? null, 0) }} 億・投信 {{ f.signed(inst.trust ?? null, 0) }} 億
+      </span>
+    }
+  </div>
+  @if (overview()?.market?.taiex; as t) {
+    <div class="index">
+      <span class="muted">加權</span>
+      <span class="big num">{{ f.price(t.close) }}</span>
+      <b class="num" [class]="f.trend(t.changePct)">{{ f.pct(t.changePct) }}</b>
+    </div>
+  } @else if (!overviewError()) {
+    <p class="loading">載入中…</p>
+  }
+  @if (report()?.content?.headline; as h) {
+    <p class="headline"><app-rich-text [text]="h" [known]="knownIds()" /></p>
+  }
+  @for (w of marketWarnings(); track $index) {
+    <p class="warn small">⚠ <app-rich-text [text]="w" [known]="knownIds()" /></p>
+  }
+  @if (report(); as r) {
+    <a class="more" routerLink="/analyst/reports" [queryParams]="{ id: r.id }">看完整報告 →</a>
+  }
+</section>
+
+<!-- 要動作的 -->
+<section class="block">
+  <h2 class="block-title">
+    要動作的
+    @if (today()) {
+      <small class="muted">{{ todo().length + stockWarnings().length }} 件</small>
+    }
+  </h2>
+
+  @if (todayError()) {
+    <p class="error">● 讀取 AI 報告失敗，請稍後再試</p>
+  } @else if (!today()) {
+    <p class="loading">載入中…</p>
+  } @else if (!report()) {
+    <p class="muted">還沒有 AI 報告。盤後報告每個交易日 22:00、盤前報告 07:40。</p>
+  } @else if (!todo().length && !stockWarnings().length) {
+    <div class="card calm">
+      <b>今天不用動</b>
+      <p class="muted small">AI 沒有買賣建議，持股也沒有警訊。不要為了交易而交易。</p>
+    </div>
+  } @else {
+    @for (c of changedTodo(); track c.id) {
+      <article class="card action" [class.sell]="isSell(c)">
+        <div class="row-between">
+          <div class="title">
+            <b>{{ label(c.stockId, c.name) }}</b>
+            <span class="tag" [class.buy]="!isSell(c)">{{ actions[c.action] }}</span>
+            @if (c.role) {
+              <span class="tag role" [class.core]="c.role === 'CORE'">{{ roles[c.role] }}</span>
+            }
+            @if (c.pick) {
+              <span class="tag">每日選股</span>
+            }
+          </div>
+          @if (c.confidence) {
+            <small class="muted">信心 {{ c.confidence }}/5</small>
+          }
+        </div>
+        <div class="prices">
+          <div>
+            <span>{{ isSell(c) ? '賣價' : '掛單買' }}</span>
+            <b class="num">{{ c.entryPrice === null ? '開盤' : price(c.entryPrice) }}</b>
+          </div>
+          @if (!isSell(c)) {
+            <div><span>停利</span><b class="num">{{ price(c.targetPrice) }}</b></div>
+            <div><span>{{ c.role === 'CORE' ? '暫停加碼' : '停損' }}</span><b class="num">{{ price(c.stopPrice) }}</b></div>
+          } @else {
+            <div><span>股數</span><b class="num">{{ c.shares ?? '—' }}</b></div>
+          }
+        </div>
+        @if (!isSell(c)) {
+          <p class="small sub">
+            這次 {{ c.shares ?? '—' }} 股，約 {{ money(amount(c)) }} 元
+            @if (overview()?.portfolio?.available !== null && overview()?.portfolio?.available !== undefined) {
+              （可投入 {{ money(overview()!.portfolio!.available) }}）
+            }
+          </p>
+        }
+        @if (c.plan) {
+          <app-plan-steps [plan]="c.plan" [fallbackPrice]="c.entryPrice ?? c.baseClose" />
+        }
+        @if (c.exit) {
+          <app-exit-steps [exit]="c.exit" />
+        }
+        <p class="small why"><app-rich-text [text]="c.rationale" [known]="knownIds()" /></p>
+      </article>
+    }
+    @if (sameTodo().length) {
+      <section class="card same">
+        <h3 class="same-title">跟上一份一樣 <small class="muted">{{ sameTodo().length }} 件・點開看細節</small></h3>
+        <ul class="list">
+          @for (c of sameTodo(); track c.id) {
+            <li class="stack">
+              <button type="button" class="row-link same-row" (click)="toggle(c.id)" [attr.aria-expanded]="opened().has(c.id)">
+                <span>{{ label(c.stockId, c.name) }}</span>
+                <span class="right">
+                  <span class="tag" [class.buy]="!isSell(c)">{{ actions[c.action] }}</span>
+                  <span class="muted small num">{{ c.shares ? c.shares + ' 股' : '' }}{{ c.entryPrice !== null ? '・' + price(c.entryPrice) : '' }}</span>
+                  <span class="chev" aria-hidden="true">{{ opened().has(c.id) ? '⌃' : '›' }}</span>
+                </span>
+              </button>
+              @if (opened().has(c.id)) {
+              <article class="card action" [class.sell]="isSell(c)">
+                <div class="row-between">
+                  <div class="title">
+                    <b>{{ label(c.stockId, c.name) }}</b>
+                    <span class="tag" [class.buy]="!isSell(c)">{{ actions[c.action] }}</span>
+                    @if (c.role) {
+                      <span class="tag role" [class.core]="c.role === 'CORE'">{{ roles[c.role] }}</span>
+                    }
+                    @if (c.pick) {
+                      <span class="tag">每日選股</span>
+                    }
+                  </div>
+                  @if (c.confidence) {
+                    <small class="muted">信心 {{ c.confidence }}/5</small>
+                  }
+                </div>
+                <div class="prices">
+                  <div>
+                    <span>{{ isSell(c) ? '賣價' : '掛單買' }}</span>
+                    <b class="num">{{ c.entryPrice === null ? '開盤' : price(c.entryPrice) }}</b>
+                  </div>
+                  @if (!isSell(c)) {
+                    <div><span>停利</span><b class="num">{{ price(c.targetPrice) }}</b></div>
+                    <div><span>{{ c.role === 'CORE' ? '暫停加碼' : '停損' }}</span><b class="num">{{ price(c.stopPrice) }}</b></div>
+                  } @else {
+                    <div><span>股數</span><b class="num">{{ c.shares ?? '—' }}</b></div>
+                  }
+                </div>
+                @if (!isSell(c)) {
+                  <p class="small sub">
+                    這次 {{ c.shares ?? '—' }} 股，約 {{ money(amount(c)) }} 元
+                    @if (overview()?.portfolio?.available !== null && overview()?.portfolio?.available !== undefined) {
+                      （可投入 {{ money(overview()!.portfolio!.available) }}）
+                    }
+                  </p>
+                }
+                @if (c.plan) {
+                  <app-plan-steps [plan]="c.plan" [fallbackPrice]="c.entryPrice ?? c.baseClose" />
+                }
+                @if (c.exit) {
+                  <app-exit-steps [exit]="c.exit" />
+                }
+                <p class="small why"><app-rich-text [text]="c.rationale" [known]="knownIds()" /></p>
+              </article>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    @for (w of stockWarnings(); track w.stockId) {
+      <article class="card warning">
+        <div class="title">
+          <b>{{ w.label }}</b>
+          <small class="muted">持股警訊・{{ actionOf(w.stockId) ?? '' }}</small>
+        </div>
+        @for (t of w.texts; track $index) {
+          <p class="small">⚠ <app-rich-text [text]="t" [known]="knownIds()" /></p>
+        }
+      </article>
+    }
+  }
+</section>
+
+<!-- 我的持股 -->
+<section class="card">
+  <div class="row-between">
+    <h2>我的持股</h2>
+    <a class="more" routerLink="/portfolio">全部 →</a>
+  </div>
+  @if (overviewError()) {
+    <p class="error">● 讀取持股失敗，請稍後再試</p>
+  } @else if (!overview()) {
+    <p class="loading">載入中…</p>
+  } @else if (!holdings().length) {
+    <p class="muted">還沒有持股。在「我的」加入自選股並記錄持股後，這裡會顯示市值與損益。</p>
+  } @else {
+    <div class="index">
+      <span class="big num">{{ money(overview()!.portfolio?.holdingValue) }}</span>
+      <b class="num" [class]="f.trend(todayPnl())">今日 {{ f.signed(todayPnl(), 0) }}</b>
+      @if (totalPnl() !== null) {
+        <span class="muted small num">累計 {{ f.signed(totalPnl(), 0) }}</span>
+      }
+    </div>
+    <ul class="list">
+      @for (h of topHoldings(); track h.stockId) {
+        <li>
+          <a class="row-link" routerLink="/market/stock/overview" [queryParams]="{ stock: h.stockId }">
+            <span>{{ label(h.stockId, h.name) }}</span>
+            <span class="right">
+              @if (roleOf(h.stockId); as r) {
+                <small class="role-text" [class.core]="r === 'CORE'">{{ roles[r] }}</small>
+              }
+              @if (actionOf(h.stockId); as a) {
+                <small class="muted">{{ a }}</small>
+              }
+              <b class="num" [class]="f.trend(h.changePct)">{{ f.pct(h.changePct) }}</b>
+              <span class="chev" aria-hidden="true">›</span>
+            </span>
+          </a>
+        </li>
+      }
+      @if (holdings().length > 3) {
+        <li class="muted small">還有 {{ holdings().length - 3 }} 檔</li>
+      }
+    </ul>
+  }
+</section>
+
+<!-- 100 萬目標 -->
+@if (goalTotal() !== null) {
+  <app-goal-card class="card" [total]="goalTotal()!" [monthly]="monthly()" />
+}
+
+<!-- AI 帳戶 -->
+<section class="card">
+  <div class="row-between">
+    <h2>AI 帳戶</h2>
+    <a class="more" routerLink="/analyst/sim">看帳戶 →</a>
+  </div>
+  @if (overview(); as o) {
+    @if (o.sim; as s) {
+      <div class="pair">
+        <div>
+          <span class="muted small">AI 帳戶</span>
+          <b class="num" [class]="f.trend(s.returnPct)">{{ f.pct(s.returnPct) }}</b>
+        </div>
+        <div>
+          <span class="muted small">{{ s.benchmark.stockId }}</span>
+          <b class="num" [class]="f.trend(s.benchmark.returnPct)">{{ f.pct(s.benchmark.returnPct) }}</b>
+        </div>
+      </div>
+      <p class="small sub">
+        @if (excess() !== null) {
+          {{ excess()! >= 0 ? '贏' : '輸' }} 0050 {{ Math.abs(excess()!).toFixed(2) }} 個百分點・
+        }
+        持股 {{ s.holdings }} 檔・等待成交 {{ s.openOrders }} 筆
+      </p>
+    } @else {
+      <p class="muted small">還沒開戶，下一次盤後報告（22:00）會自動開戶並下第一批單。</p>
+    }
+  } @else if (!overviewError()) {
+    <p class="loading">載入中…</p>
+  }
+</section>
+
+<!-- 觀察中 -->
+@if (watching().length) {
+  <section class="card">
+    <div class="row-between">
+      <h2>觀察中 <small class="muted">{{ watching().length }} 檔</small></h2>
+      <a class="more" routerLink="/analyst/reports">研究報告 →</a>
+    </div>
+    <ul class="list">
+      @for (w of watching().slice(0, 4); track w.stockId) {
+        <li class="stack">
+          <a class="row-link stack" routerLink="/market/stock/overview" [queryParams]="{ stock: w.stockId }">
+            <span>{{ label(w.stockId, w.name) }}</span>
+            @if (w.conditions) {
+              <small class="muted">等：{{ w.conditions }}</small>
+            }
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<!-- 接下來 -->
+<section class="card">
+  <h2>接下來</h2>
+  @if (jobs() === null) {
+    <p class="loading">載入中…</p>
+  } @else {
+    <ul class="list">
+      @for (j of upcoming(); track j.key) {
+        <li>
+          <a class="row-link" routerLink="/analyst/reports">
+            <span>{{ j.name }}</span>
+            <span class="right">
+              <span class="muted num">{{ j.nextRunAt | date: 'M/d HH:mm' }}</span>
+              <span class="chev" aria-hidden="true">›</span>
+            </span>
+          </a>
+        </li>
+      }
+      @for (e of weekEvents(); track e.date + e.kind + (e.stockId ?? '') + e.title) {
+        <li>
+          <a class="row-link" routerLink="/market/calendar">
+            <span
+              ><span class="muted small ev-kind">{{ eventLabels[e.kind] }}</span>
+              @if (e.stockId) {
+                <span class="num">{{ e.stockId }}</span> {{ e.name ?? '' }}
+              } @else {
+                {{ e.title }}
+              }</span
+            >
+            <span class="right">
+              <span class="muted num">{{ eventDay(e.date) }}{{ e.time && e.time.length <= 5 ? ' ' + e.time : '' }}</span>
+              <span class="chev" aria-hidden="true">›</span>
+            </span>
+          </a>
+        </li>
+      }
+      @for (j of runningJobs(); track j.key) {
+        <li>
+          <a class="row-link" routerLink="/schedules/history" [queryParams]="{ job: j.key }">
+            <span>{{ j.name }}</span>
+            <span class="right">
+              <span class="accent small">執行中</span>
+              <span class="chev" aria-hidden="true">›</span>
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+@if (jobs() && !failedJobs().length) {
+  <p class="status muted small">排程都正常（有失敗才會在最上面出現紅色提示）</p>
+}

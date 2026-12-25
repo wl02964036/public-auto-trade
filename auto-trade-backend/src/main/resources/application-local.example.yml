@@ -1,0 +1,28 @@
+# ============================================================
+# 本機開發用設定範本
+#
+# 使用方式：
+#   1. 複製這個檔案，改名為 application-local.yml（放在同一個資料夾）
+#   2. 填入 Neon「development」branch 的連線資訊
+#   3. 啟動時加上 local profile：
+#        mvn spring-boot:run "-Dspring-boot.run.profiles=local"
+#
+# application-local.yml 已被 .gitignore 排除，密碼不會被 commit
+# ============================================================
+spring:
+  datasource:
+    url: jdbc:postgresql://<development branch 主機名稱>/auto_trade?sslmode=require
+    username: auto_trade_owner
+    password: <你的密碼>
+
+app:
+  auth:
+    # Google Cloud 建立的 OAuth 用戶端 ID
+    google-client-id: <xxxx.apps.googleusercontent.com>
+    # 你自己的 Google 帳號，登入後會是管理員
+    admin-emails: <你的 Gmail>
+    # 本機用的隨機字串，至少 32 個字元（不要跟正式環境相同）
+    jwt-secret: <隨便打一串至少 32 個字元的英數字>
+  finmind:
+    # 你自己的 FinMind token（本機開發用）
+    token: <你的 FinMind token>

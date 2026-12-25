@@ -1,0 +1,280 @@
+<div class="toolbar">
+  <div class="seg" role="group" aria-label="檢視">
+    <button type="button" [class.on]="view() === 'today'" (click)="setView('today')">
+      今日清單
+    </button>
+    <button type="button" [class.on]="view() === 'backtest'" (click)="setView('backtest')">
+      排序回測
+    </button>
+  </div>
+  <span class="source">管理員專用・成交金額前 100 名普通股（上市＋上櫃）</span>
+</div>
+
+@if (view() === 'today') {
+  @if (todayError()) {
+    <p class="error">● {{ todayError() }}</p>
+  } @else if (!today()) {
+    <p class="loading">載入中…</p>
+  } @else if (!today()!.date) {
+    <div class="notice">還沒有熱門股排行，請到排程列表執行「熱門股排行」。</div>
+  } @else {
+    <section class="card">
+      <div class="title-row">
+        <h2>
+          熱門股清單 <span class="num muted">{{ today()!.date }}</span>
+        </h2>
+      </div>
+      <p class="hint">
+        預設依成交金額名次排。回測顯示 A／B／D 三種排序都沒有穩定贏過「100
+        檔隨便挑」，只當參考；也可以點欄位標題自己排序。價格都是還原價。
+      </p>
+      <div class="seg small" role="group" aria-label="排序方法">
+        <button type="button" [class.on]="sortKey() === 'rank'" (click)="sortByRank()">熱門</button>
+        @for (m of methods; track m) {
+          <button
+            type="button"
+            [class.on]="method() === m && sortKey() === 'method'"
+            (click)="setMethod(m)"
+          >
+            {{ m }}
+          </button>
+        }
+      </div>
+      @if (sortKey() === 'method') {
+        <p class="hint">{{ today()!.rules[method()] }}</p>
+      }
+      <div class="screen-filters">
+        <input
+          type="search"
+          placeholder="搜尋代號或名稱"
+          aria-label="搜尋代號或名稱"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+        />
+        <div class="seg small" role="group" aria-label="市場">
+          <button type="button" [class.on]="market() === 'all'" (click)="market.set('all')">全部</button>
+          <button type="button" [class.on]="market() === 'twse'" (click)="market.set('twse')">上市</button>
+          <button type="button" [class.on]="market() === 'tpex'" (click)="market.set('tpex')">上櫃</button>
+        </div>
+        <label class="check">
+          <input type="checkbox" [checked]="onlyPass()" (change)="onlyPass.set($any($event.target).checked)" />
+          只看 D 通過
+        </label>
+        <button type="button" class="export" (click)="exportCsv()" [disabled]="!shown().length">
+          匯出 CSV
+        </button>
+      </div>
+      <p class="hint muted">
+        顯示 {{ shown().length }}／{{ rows().length }} 檔
+        @if (shown().length !== rows().length) {
+          ・<button type="button" class="link" (click)="clearFilters()">清除篩選</button>
+        }
+      </p>
+      @if (missing()) {
+        <p class="hint">
+          有 {{ missing() }} 檔還沒有日 K（等「選股資料」排程補齊），指標顯示「—」並排在最後。
+        </p>
+      }
+      <div class="table-wrap">
+        <table class="screen-table">
+          <thead>
+            <tr>
+              <th (click)="setSort('method')" class="sortable">
+                {{ method() }} 名次{{ arrow('method') }}
+              </th>
+              <th (click)="setSort('rank')" class="sortable">熱門{{ arrow('rank') }}</th>
+              <th>股票</th>
+              <th>收盤</th>
+              <th (click)="setSort('changePct')" class="sortable">今日{{ arrow('changePct') }}</th>
+              <th (click)="setSort('distQ')" class="sortable">距季線{{ arrow('distQ') }}</th>
+              <th (click)="setSort('slopeQ')" class="sortable">季線斜率{{ arrow('slopeQ') }}</th>
+              <th (click)="setSort('ret2m')" class="sortable">2M 漲幅{{ arrow('ret2m') }}</th>
+              <th (click)="setSort('excess2m')" class="sortable">2M 超額{{ arrow('excess2m') }}</th>
+              <th (click)="setSort('position')" class="sortable">位置{{ arrow('position') }}</th>
+              <th (click)="setSort('mom6m')" class="sortable">6M 動能{{ arrow('mom6m') }}</th>
+              <th (click)="setSort('fromHigh')" class="sortable">距一年高點{{ arrow('fromHigh') }}</th>
+              <th (click)="setSort('tradeValue')" class="sortable">
+                成交金額{{ arrow('tradeValue') }}
+              </th>
+              <th title="D 方法的門檻：2M 漲幅 ≤ 30%、位置 < 50%、收盤在月線上、季線往上">D 篩選</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of shown(); track r.metrics.stockId) {
+              <tr>
+                <td class="num">{{ r.methodRank ?? '—' }}</td>
+                <td class="num muted">{{ r.metrics.rank }}</td>
+                <td>
+                  <a
+                    [routerLink]="['/market/stock/technical']"
+                    [queryParams]="{ stock: r.metrics.stockId }"
+                    ><span class="num">{{ r.metrics.stockId }}</span> {{ r.name ?? '' }}</a
+                  >
+                  <span class="muted market">{{
+                    r.metrics.market === 'twse' ? '上市' : '上櫃'
+                  }}</span>
+                </td>
+                <td class="num">{{ f.price(r.metrics.close) }}</td>
+                <td class="num {{ f.trend(r.metrics.changePct) }}">
+                  {{ f.pct(r.metrics.changePct) }}
+                </td>
+                <td class="num">{{ f.pct(r.metrics.distQ, 1) }}</td>
+                <td class="num {{ f.trend(r.metrics.slopeQ) }}">
+                  {{ f.pct(r.metrics.slopeQ, 1) }}
+                </td>
+                <td class="num {{ f.trend(r.metrics.ret2m) }}">{{ f.pct(r.metrics.ret2m, 1) }}</td>
+                <td class="num {{ f.trend(r.metrics.excess2m) }}">
+                  {{ f.pct(r.metrics.excess2m, 1) }}
+                </td>
+                <td class="num">
+                  {{ r.metrics.position === null ? '—' : r.metrics.position.toFixed(0) + '%' }}
+                </td>
+                <td class="num {{ f.trend(r.metrics.mom6m) }}">{{ f.pct(r.metrics.mom6m ?? null, 1) }}</td>
+                <td class="num">{{ f.pct(r.metrics.fromHigh ?? null, 1) }}</td>
+                <td class="num">{{ f.yiNum(r.metrics.tradeValue) }} 億</td>
+                <td>
+                  @switch (filterState(r.metrics)) {
+                    @case ('pass') {
+                      <span class="up">✓ 通過</span>
+                    }
+                    @case ('fail') {
+                      <span class="muted">未過</span>
+                    }
+                    @default {
+                      <span class="muted">—</span>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint muted">
+        距季線 = 收盤離 60 日均線多遠；季線斜率 = 60 日均線跟 20 天前比；2M 超額 =
+        兩個月漲幅減同期大盤；位置 = 收盤在兩個月高低區間的哪裡（0% 最低、100% 最高）；6M 動能 =
+        一個月前的收盤跟六個月前比（跳過最近一個月）；距一年高點 = 收盤比一年最高價低多少。
+        <br />D 篩選 = D 方法的門檻：2M 漲幅 ≤ 30%、位置 < 50%、收盤在月線上、季線往上，四個都符合才「通過」；指標算不出來顯示「—」。
+      </p>
+    </section>
+  }
+} @else {
+  <div class="layout">
+    <section class="card">
+      <h2>排序方法回測</h2>
+      <p class="hint">
+        每天收盤後拿當天的熱門 100 檔，用各方法排序，隔天開盤買進、持有 N
+        個交易日後收盤賣出。重點看「比全部平均」：每天從 100
+        檔隨便挑的平均，排序要明顯贏過它才有用。價格是除權息還原價，跨過無法還原的日子不計算。
+      </p>
+      <div class="seg small" role="group" aria-label="持有天數">
+        @for (h of horizons; track h) {
+          <button type="button" [class.on]="horizon() === h" (click)="setHorizon(h)">
+            持有 {{ h }} 天
+          </button>
+        }
+      </div>
+      @if (backtestLoading()) {
+        <p class="loading">計算中…（第一次約 10～30 秒）</p>
+      } @else if (backtestError()) {
+        <p class="error">● {{ backtestError() }}</p>
+      } @else if (backtest(); as b) {
+        @if (!b.days) {
+          <div class="notice">
+            資料還不夠回測：熱門股排行或選股資料還沒補齊（每天要有 50
+            檔以上算得出結果）。等「熱門股排行」和「選股資料」排程跑完再看。
+          </div>
+        } @else {
+          <dl class="summary inline">
+            <div class="row">
+              <dt>期間</dt>
+              <dd class="num">{{ b.start }} ~ {{ b.end }}（{{ b.days }} 天）</dd>
+            </div>
+            <div class="row">
+              <dt>資料涵蓋</dt>
+              <dd class="num">
+                {{ ((b.withForward / b.entries) * 100).toFixed(0) }}%（{{ b.withForward }} /
+                {{ b.entries }}）
+              </dd>
+            </div>
+            <div class="row">
+              <dt>全部 100 檔平均</dt>
+              <dd class="num {{ f.trend(b.baseline.avg) }}">
+                {{ f.pct(b.baseline.avg) }}・勝率 {{ b.baseline.winRate.toFixed(0) }}%
+              </dd>
+            </div>
+            <div class="row">
+              <dt>加權指數同期</dt>
+              <dd class="num {{ f.trend(b.index.avg) }}">
+                {{
+                  b.index.n
+                    ? f.pct(b.index.avg) + '・勝率 ' + b.index.winRate.toFixed(0) + '%'
+                    : '—'
+                }}
+              </dd>
+            </div>
+          </dl>
+
+          <div class="table-wrap">
+            <table class="screen-table">
+              <thead>
+                <tr>
+                  <th>方法</th>
+                  <th>取前幾名</th>
+                  <th>比全部平均</th>
+                  <th>贏過平均的天數</th>
+                  <th>勝率</th>
+                  <th>平均報酬</th>
+                  <th>中位數</th>
+                  <th>樣本</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of b.methods; track m.method) {
+                  @for (t of m.tops; track t.k; let first = $first) {
+                    <tr [class.group-start]="first">
+                      <td>
+                        @if (first) {
+                          <b>{{ m.method }}</b> {{ m.title }}
+                        }
+                      </td>
+                      <td class="num">前 {{ t.k }} 名</td>
+                      <td class="num {{ f.trend(t.picks.avg - b.baseline.avg) }}">
+                        {{ f.signed(t.picks.avg - b.baseline.avg, 2) }}
+                      </td>
+                      <td class="num">{{ t.beatRate.toFixed(0) }}%</td>
+                      <td class="num">{{ t.picks.winRate.toFixed(0) }}%</td>
+                      <td class="num {{ f.trend(t.picks.avg) }}">{{ f.pct(t.picks.avg) }}</td>
+                      <td class="num">{{ f.pct(t.picks.median) }}</td>
+                      <td class="num muted">{{ t.picks.n }}（{{ t.days }} 天）</td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint muted">
+            「比全部平均」單位是百分點。「贏過平均的天數」= 這幾檔的平均贏過當天全部 100
+            檔平均的日子比例，超過 50% 代表多數日子排序有幫助。前 1 名樣本少、波動大，要跟前 3、5
+            名一起看。
+          </p>
+          @for (m of b.methods; track m.method) {
+            <p class="hint">
+              <b>{{ m.method }}</b
+              >：{{ m.rule }}
+            </p>
+          }
+
+          <h2 class="sub">前 3 名比全部平均多賺多少（{{ 20 }} 日移動平均）</h2>
+          <p class="hint">線在 0 之上代表那段期間排序有幫助；長期在 0 附近上下代表排序沒有效果。</p>
+          <app-combo-chart
+            [dates]="excessSeries().dates"
+            [series]="excessSeries().series"
+            [height]="280"
+            [zeroLine]="true"
+          />
+        }
+      }
+    </section>
+  </div>
+}

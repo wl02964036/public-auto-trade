@@ -1,0 +1,168 @@
+<app-stock-picker (selected)="onSelect($event)" />
+<app-stock-tabs />
+
+<section class="card dca-form">
+  <div class="title-row">
+    <h2>定期定額回測</h2>
+    <span class="muted">每月固定日期用收盤價買，看到今天值多少</span>
+  </div>
+  <div class="form-row">
+    <label>
+      每月金額
+      <input
+        type="number"
+        min="1000"
+        step="1000"
+        inputmode="numeric"
+        [ngModel]="amount()"
+        (ngModelChange)="amount.set(+$event > 0 ? +$event : 1000); changed()"
+      />
+    </label>
+    <label>
+      每月幾號
+      <select [ngModel]="day()" (ngModelChange)="day.set(+$event); changed()">
+        @for (d of dayOptions; track d) {
+          <option [ngValue]="d">{{ d }} 號</option>
+        }
+      </select>
+    </label>
+    <div class="field">
+      <span>期間</span>
+      <div class="seg" role="group" aria-label="回測期間">
+        @for (y of yearOptions; track y) {
+          <button type="button" [class.on]="years() === y" (click)="setYears(y)">{{ y }} 年</button>
+        }
+      </div>
+    </div>
+    <div class="field">
+      <span>股利</span>
+      <div class="seg" role="group" aria-label="股利處理">
+        <button type="button" [class.on]="reinvest()" (click)="reinvest.set(true); changed()">再投入</button>
+        <button type="button" [class.on]="!reinvest()" (click)="reinvest.set(false); changed()">領出來</button>
+      </div>
+    </div>
+  </div>
+  <p class="hint muted">
+    手續費用你設定的券商折扣（{{ discountText() }}、最低 {{ broker().minFee }} 元）；買整數股（零股），零頭留到下個月。
+  </p>
+</section>
+
+@if (!stockId()) {
+  <div class="notice">
+    先選一檔股票。想看大盤型 ETF 的效果？試試
+    <a [routerLink]="[]" [queryParams]="{ stock: '0050' }">0050</a>。
+  </div>
+} @else if (bars().loading) {
+  <p class="loading">載入中…</p>
+} @else if (bars().error) {
+  <p class="error">● {{ bars().error }}</p>
+} @else if (result(); as r) {
+  <section class="card">
+    <div class="title-row">
+      <h2>
+        <span class="num">{{ stockId() }}</span> {{ info().data?.name ?? '' }}
+      </h2>
+      <span class="muted num">{{ r.buys[0]?.date }} ～ {{ r.last.date }}，共 {{ r.months }} 期</span>
+    </div>
+    @if (shortHistory(); as first) {
+      <p class="warn">資料從 {{ first }} 開始，比選的期間短（上市時間不夠，或資料庫只收到那天）。</p>
+    }
+    <div class="tiles">
+      <div class="tile">
+        <span class="label">投入本金</span>
+        <b class="num">{{ money(r.invested) }}</b>
+      </div>
+      <div class="tile">
+        <span class="label">現在價值</span>
+        <b class="num">{{ money(r.value) }}</b>
+        <small class="muted">{{ r.shares.toLocaleString('zh-TW') }} 股</small>
+      </div>
+      <div class="tile">
+        <span class="label">報酬</span>
+        <b class="num {{ f.trend(r.profit) }}">{{ f.signed(r.profit) }}</b>
+        <small class="num {{ f.trend(r.profit) }}">{{ f.pct(r.returnPct) }}</small>
+      </div>
+      <div class="tile">
+        <span class="label">年化報酬</span>
+        <b class="num {{ f.trend(r.annualPct) }}">{{ r.annualPct === null ? '—' : f.pct(r.annualPct) }}</b>
+        <small class="muted">考慮每筆錢投入的時間</small>
+      </div>
+      <div class="tile">
+        <span class="label">最慘的時候</span>
+        <b class="num {{ f.trend(r.worstLoss) }}">{{ r.worstLoss < 0 ? f.signed(r.worstLoss) : '沒虧過' }}</b>
+        @if (r.worstDate) {
+          <small class="muted num">{{ r.worstDate }}（{{ f.pct(r.worstLossPct) }}）</small>
+        }
+      </div>
+      <div class="tile">
+        <span class="label">{{ reinvest() ? '股利（已再投入）' : '領到的股利' }}</span>
+        <b class="num">{{ money(r.dividends) }}</b>
+        <small class="muted">手續費 {{ money(r.fees) }}</small>
+      </div>
+    </div>
+    <app-compare-chart
+      [points]="points()"
+      labelA="價值"
+      labelB="投入本金"
+      [height]="260"
+      [format]="money"
+    />
+    <p class="hint muted">
+      「最慘的時候」是帳面上價值比投入本金少最多的那天——定期定額要撐得過這段，才拿得到後面的報酬。
+      除權息從參考價推算（除權當作等值現金），以除息日入帳並扣二代健保；分割（例如 0050 一拆四）自動換算股數。過去的報酬不代表未來。
+    </p>
+  </section>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>最近 12 次扣款</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>日期</th><th>價格</th><th>股數</th><th>手續費</th></tr>
+          </thead>
+          <tbody>
+            @for (b of recentBuys(); track b.date) {
+              <tr>
+                <td class="num">{{ b.date }}</td>
+                <td class="num">{{ f.price(b.price) }}</td>
+                <td class="num">{{ b.shares }}</td>
+                <td class="num">{{ b.fee }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card">
+      <h2>除權息與分割</h2>
+      @if (!dividendRows().length) {
+        <p class="muted">期間內沒有除權息（或日 K 沒有參考價資料）。</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>日期</th><th>每股</th><th>持有股數</th><th>實拿</th></tr>
+            </thead>
+            <tbody>
+              @for (d of dividendRows(); track d.date) {
+                <tr>
+                  <td class="num">{{ d.date }}</td>
+                  @if (d.factor) {
+                    <td colspan="3">分割：1 股變 {{ d.factor }} 股</td>
+                  } @else {
+                    <td class="num">{{ d.perShare }}</td>
+                    <td class="num">{{ d.shares!.toLocaleString('zh-TW') }}</td>
+                    <td class="num">{{ money(d.cash!) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+} @else {
+  <p class="muted">期間內沒有可以買的日子。</p>
+}

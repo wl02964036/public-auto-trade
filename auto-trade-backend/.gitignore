@@ -1,0 +1,30 @@
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### VS Code ###
+.vscode/
+
+### 本機環境變數 / 機密 ###
+.env
+application-local.yml
+
+### OS ###
+.DS_Store
+Thumbs.db
+run-summary.txt

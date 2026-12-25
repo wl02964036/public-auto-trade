@@ -1,0 +1,193 @@
+@if (auth.user(); as u) {
+  <section class="card">
+    <h2>登入方式</h2>
+    <p class="lead">兩種都綁定的話，任一種都能登入同一個帳號；至少要保留一種。</p>
+
+    <div class="method">
+      <div class="info">
+        <span class="name">帳號密碼</span>
+        @if (u.hasPassword) {
+          <span class="state ok">已設定（{{ '@' + u.username }}）</span>
+        } @else {
+          <span class="state">尚未設定</span>
+        }
+      </div>
+      <div class="actions">
+        @if (!editing()) {
+          <button type="button" class="ghost" (click)="startEdit()">
+            {{ u.hasPassword ? '變更密碼' : '建立帳號密碼' }}
+          </button>
+        }
+        @if (u.hasPassword && u.googleLinked) {
+          <button
+            type="button"
+            class="ghost danger"
+            [disabled]="busy()"
+            (click)="unlink('password')"
+          >
+            {{ confirmUnlink() === 'password' ? '確定移除？' : '移除' }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (!u.hasPassword && !editing()) {
+      @if (!mergingPassword()) {
+        <p class="field-hint">
+          之前已經另外註冊過帳號密碼？
+          <button type="button" class="link" (click)="mergingPassword.set(true)">
+            把那個帳號併入這裡
+          </button>
+        </p>
+      } @else {
+        <form class="form" (ngSubmit)="submitMerge()">
+          <p class="field-hint">
+            輸入那個帳號的帳號密碼證明是你本人。合併後那個帳號會刪除，之後用那組帳號密碼登入的就是目前這個帳號。
+          </p>
+          <label for="mg-username">那個帳號的帳號</label>
+          <input
+            id="mg-username"
+            name="mgUsername"
+            [(ngModel)]="mergeUsername"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+            required
+          />
+          <label for="mg-password">那個帳號的密碼</label>
+          <input
+            id="mg-password"
+            name="mgPassword"
+            type="password"
+            [(ngModel)]="mergePassword"
+            autocomplete="current-password"
+            required
+          />
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="primary"
+              [disabled]="busy() || !mergeUsername.trim() || !mergePassword"
+            >
+              合併
+            </button>
+            <button type="button" class="ghost" (click)="mergingPassword.set(false)">取消</button>
+          </div>
+        </form>
+      }
+    }
+
+    @if (editing()) {
+      <form class="form" (ngSubmit)="savePassword()">
+        <label for="lm-username">帳號</label>
+        <input
+          id="lm-username"
+          name="username"
+          [(ngModel)]="username"
+          autocomplete="username"
+          autocapitalize="off"
+          spellcheck="false"
+          required
+        />
+        <p class="field-hint">3～30 個字元，英文字母、數字與 _ . -</p>
+        @if (needsCurrent()) {
+          <label for="lm-current">目前密碼</label>
+          <input
+            id="lm-current"
+            name="current"
+            type="password"
+            [(ngModel)]="currentPassword"
+            autocomplete="current-password"
+            required
+          />
+          <p class="field-hint">
+            忘記目前密碼？用 Google 登入後再來這裡設定，就不需要輸入目前密碼。
+          </p>
+        }
+        <label for="lm-new">新密碼</label>
+        <input
+          id="lm-new"
+          name="new"
+          type="password"
+          [(ngModel)]="newPassword"
+          autocomplete="new-password"
+          required
+        />
+        <p class="field-hint">至少 8 個字元，不要用常見密碼或包含帳號</p>
+        <label for="lm-confirm">再輸入一次新密碼</label>
+        <input
+          id="lm-confirm"
+          name="confirm"
+          type="password"
+          [(ngModel)]="confirm"
+          autocomplete="new-password"
+          required
+        />
+        <div class="form-actions">
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="busy() || !username.trim() || !newPassword"
+          >
+            儲存
+          </button>
+          <button type="button" class="ghost" (click)="editing.set(false)">取消</button>
+        </div>
+      </form>
+    }
+
+    <div class="method">
+      <div class="info">
+        <span class="name">Google</span>
+        @if (u.googleLinked) {
+          <span class="state ok">已綁定（{{ u.email }}）</span>
+        } @else {
+          <span class="state">尚未綁定</span>
+        }
+      </div>
+      <div class="actions">
+        @if (u.googleLinked && u.hasPassword) {
+          <button type="button" class="ghost danger" [disabled]="busy()" (click)="unlink('google')">
+            {{ confirmUnlink() === 'google' ? '確定解除？' : '解除綁定' }}
+          </button>
+        }
+      </div>
+    </div>
+    @if (!u.googleLinked) {
+      <div class="google">
+        <app-google-sign-in-button
+          mode="link"
+          (loggedIn)="onGoogleLinked()"
+          (mergeAvailable)="pendingMerge.set($event)"
+        />
+      </div>
+    }
+    @if (pendingMerge(); as m) {
+      <div class="merge">
+        <p>{{ m.message }}</p>
+        <p class="field-hint">
+          合併後目前這個帳號會刪除，帳號密碼搬到 Google 那個帳號；之後用帳號密碼或 Google
+          都會登入同一個帳號。
+        </p>
+        <div class="form-actions">
+          <button type="button" class="primary" [disabled]="busy()" (click)="confirmGoogleMerge()">
+            確定合併
+          </button>
+          <button type="button" class="ghost" (click)="pendingMerge.set(null)">取消</button>
+        </div>
+      </div>
+    }
+    @if (u.googleLinked && u.role === 'ADMIN' && confirmUnlink() === 'google') {
+      <p class="warn">
+        解除 Google 後，這個帳號就不再是管理員（管理員身分只認 Google 驗證過的 email）。
+      </p>
+    }
+
+    @if (error()) {
+      <p class="error" role="alert">● {{ error() }}</p>
+    }
+    @if (done()) {
+      <p class="done">● {{ done() }}</p>
+    }
+  </section>
+}

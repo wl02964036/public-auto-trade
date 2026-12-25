@@ -1,0 +1,391 @@
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+}
+@if (reports() === null) {
+  <p class="loading">載入中…</p>
+} @else if (!reports()!.length) {
+  <section class="card">
+    <h2>還沒有報告</h2>
+    <p class="hint muted">
+      AI 分析師的盤後（22:00）與盤前（07:40）報告接上排程後會出現在這裡。報告會先經過程式驗證：價格要在跳動單位與漲跌停內、
+      買進金額不能超過預算、資料不齊全的股票不能建議買進，不合格的判斷會被拿掉並列出原因。
+      可以先到<a routerLink="/schedules/pack">資料包</a>核對 AI 會讀到的數字。
+    </p>
+  </section>
+} @else {
+  <section class="card">
+    <div class="list-head">
+      <h2>報告 <small class="muted num">{{ visible().length }} 份</small></h2>
+      <div class="filters">
+        <div class="seg small" role="group" aria-label="報告種類">
+          <button type="button" [class.on]="kindFilter() === null" (click)="kindFilter.set(null)">全部</button>
+          <button type="button" [class.on]="kindFilter() === 'POSTMARKET'" (click)="kindFilter.set('POSTMARKET')">
+            盤後
+          </button>
+          <button type="button" [class.on]="kindFilter() === 'PREMARKET'" (click)="kindFilter.set('PREMARKET')">
+            盤前
+          </button>
+          <button type="button" [class.on]="kindFilter() === 'WEEKLY'" (click)="kindFilter.set('WEEKLY')">
+            週報
+          </button>
+        </div>
+        <label class="jump">
+          <span class="muted small">跳到</span>
+          <input
+            type="date"
+            [value]="untilDate() ?? ''"
+            [min]="oldestDate()"
+            [max]="newestDate()"
+            (change)="setUntil($any($event.target).value)"
+            aria-label="跳到這一天（含）以前的報告"
+          />
+        </label>
+        @if (untilDate()) {
+          <button type="button" class="link-btn" (click)="setUntil('')">回到最新</button>
+        }
+      </div>
+    </div>
+    <div class="report-list">
+      @for (g of weeks(); track g.key) {
+        <h3 class="week">{{ g.label }}</h3>
+        <ul>
+          @for (r of g.reports; track r.id) {
+            <li>
+              <button
+                type="button"
+                class="report-item"
+                [class.active]="selected()?.id === r.id"
+                [class.superseded]="r.status === 'SUPERSEDED'"
+                (click)="open(r.id)"
+              >
+                <span class="num date">{{ reportDate(r).slice(5).replace('-', '/') }}</span>
+                <span class="tag day">週{{ weekday(reportDate(r)) }}</span>
+                <span class="tag" [class.pre]="r.kind === 'PREMARKET'" [class.weekly]="r.kind === 'WEEKLY'">{{ kinds[r.kind] }}</span>
+                <span class="headline">{{ r.headline || '（無標題）' }}</span>
+                <small class="muted">
+                  {{ statuses[r.status] }}・判斷 {{ r.calls }}
+                  @if (r.rejected) {
+                    ・拿掉 {{ r.rejected }}
+                  }
+                </small>
+              </button>
+            </li>
+          }
+        </ul>
+      } @empty {
+        <p class="muted">這個條件沒有報告。</p>
+      }
+    </div>
+    <p class="hint muted small">最近約 6 週（60 份）的報告都在這裡，往下捲或用「跳到」選日期找更早的。</p>
+  </section>
+
+  @if (selected(); as r) {
+    <section class="card">
+      <div class="card-head">
+        <h2>
+          {{ reportDate(r) }} {{ kinds[r.kind] }}報告
+          @if (r.forDate) {
+            <small class="muted">根據 {{ r.dataDate }} 收盤</small>
+          }
+          <small class="muted">{{ statuses[r.status] }}{{ r.model ? '・' + r.model : '' }}</small>
+        </h2>
+      </div>
+      @if (r.content.headline) {
+        <p class="lead"><app-rich-text [text]="r.content.headline" [known]="knownIds()" /></p>
+      }
+      @if (r.content.weekly; as w) {
+        @if (w.summary) {
+          <h3>這週總結</h3>
+          <p class="pre"><app-rich-text [text]="w.summary" [known]="knownIds()" /></p>
+        }
+        @if (w.scorecard) {
+          <h3>成績解讀 <a class="sim-link" routerLink="/analyst/scorecard">看成績單 →</a></h3>
+          <p class="pre"><app-rich-text [text]="w.scorecard" [known]="knownIds()" /></p>
+        }
+        @if (w.good?.length) {
+          <h3>做對的</h3>
+          <ul class="bullets">
+            @for (x of w.good; track $index) {
+              <li><app-rich-text [text]="x" [known]="knownIds()" /></li>
+            }
+          </ul>
+        }
+        @if (w.bad?.length) {
+          <h3>做錯的</h3>
+          <ul class="bullets">
+            @for (x of w.bad; track $index) {
+              <li><app-rich-text [text]="x" [known]="knownIds()" /></li>
+            }
+          </ul>
+        }
+        @if (w.simReview) {
+          <h3>AI 帳戶</h3>
+          <p class="pre"><app-rich-text [text]="w.simReview" [known]="knownIds()" /></p>
+        }
+        @if (w.followUp) {
+          <h3>上週說要調整的</h3>
+          <p class="pre"><app-rich-text [text]="w.followUp" [known]="knownIds()" /></p>
+        }
+        @if (w.adjustments?.length) {
+          <h3>下週要調整</h3>
+          <ul class="bullets">
+            @for (x of w.adjustments; track $index) {
+              <li><app-rich-text [text]="x" [known]="knownIds()" /></li>
+            }
+          </ul>
+        }
+        @if (w.watchNextWeek?.length) {
+          <h3>下週要注意</h3>
+          <ul class="bullets">
+            @for (x of w.watchNextWeek; track $index) {
+              <li><app-rich-text [text]="x" [known]="knownIds()" /></li>
+            }
+          </ul>
+        }
+      }
+      @if (r.content.market; as m) {
+        <h3>大盤復盤</h3>
+        @if (m.review) {
+          <p class="pre"><app-rich-text [text]="m.review" [known]="knownIds()" /></p>
+        }
+        @if (m.outlook) {
+          <h3>展望</h3>
+          <p class="pre"><app-rich-text [text]="m.outlook" [known]="knownIds()" /></p>
+        }
+        @if (m.warnings?.length) {
+          <h3>警訊</h3>
+          <ul class="bullets">
+            @for (w of m.warnings; track $index) {
+              <li><app-rich-text [text]="w" [known]="knownIds()" /></li>
+            }
+          </ul>
+        }
+      }
+
+      @if (r.kind !== 'WEEKLY') {
+      @if (nextOpen().steps.length || nextOpen().watching.length) {
+        <section class="next-open">
+          <h3>下次開盤要做的事<small class="muted">（{{ r.forDate ?? '下個交易日' }}，照這份報告）</small></h3>
+          <ul>
+            @for (s of nextOpen().steps; track s.stockId) {
+              <li [class]="s.tone">
+                <b>{{ s.stockId }} {{ s.name ?? '' }}</b>
+                <span class="lines">
+                  @for (l of s.lines; track $index) {
+                    <span>{{ l }}</span>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+          @if (nextOpen().watching.length) {
+            <p class="muted">觀察中、不用動：{{ nextOpen().watching.join('、') }}</p>
+          }
+          <p class="hint muted">
+            從下面的判斷整理出來的清單。「收盤跌破」是看當天收盤，跌破了隔天開盤再賣，盤中不用盯。比均價的 % 用寫報告時你的持股均價算。
+          </p>
+        </section>
+      }
+      <h3>判斷</h3>
+      @if (!r.calls.length) {
+        <p class="muted">這份報告沒有判斷。</p>
+      } @else {
+        <div class="table-scroll">
+          <table class="calls num">
+            <thead>
+              <tr>
+                <th>股票</th>
+                <th>名稱</th>
+                <th>動作</th>
+                <th>基準收盤</th>
+                <th>均價</th>
+                <th>買／賣價</th>
+                <th>停利</th>
+                <th>停損</th>
+                <th>股數</th>
+                <th>期間</th>
+                <th>信心</th>
+                <th>5 日</th>
+                <th>20 日</th>
+                <th>結果</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of r.calls; track c.id) {
+                <tr [class.inactive]="!c.active">
+                  <td>
+                    <a class="stock-link" routerLink="/market/stock/overview" [queryParams]="{ stock: c.stockId }">{{ c.stockId }}</a>{{ c.pick ? '★' : '' }}
+                  </td>
+                  <td class="name">{{ c.name ?? '' }}</td>
+                  <td>{{ actions[c.action] }}</td>
+                  <td>{{ price(c.baseClose) }}</td>
+                  <td>{{ price(c.avgCost ?? null) }}</td>
+                  <td>{{ price(c.entryPrice) }}</td>
+                  <td>{{ price(c.targetPrice) }}</td>
+                  <td>{{ price(c.stopPrice) }}@if (c.role === 'CORE' && c.stopPrice !== null) {<br /><small class="muted">暫停加碼</small>}</td>
+                  <td>{{ c.shares ?? '—' }}</td>
+                  <td>{{ c.horizonDays }} 日</td>
+                  <td>{{ c.confidence ?? '—' }}</td>
+                  <td class="{{ f.trend(c.ret5d) }}">{{ f.pct(c.ret5d) }}</td>
+                  <td class="{{ f.trend(c.ret20d) }}">{{ f.pct(c.ret20d) }}</td>
+                  <td class="{{ outcomeClass(c) }}">
+                    {{ c.outcome === 'WIN' ? '✓ ' : c.outcome === 'LOSS' ? '✗ ' : '' }}{{ outcomes[c.outcome] }}
+                    @if (c.tradeRet !== null) {
+                      <small>（{{ f.pct(c.tradeRet) }}）</small>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ul class="rationale">
+          @for (c of r.calls; track c.id) {
+            <li>
+              <b>{{ c.stockId }} {{ c.name ?? '' }} {{ actions[c.action] }}</b>
+              @if (c.role) {
+                <span class="role" [class.core]="c.role === 'CORE'">{{ roles[c.role] }}</span>
+              }
+              ：<app-rich-text [text]="c.rationale" [known]="knownIds()" />
+              @if (c.conditions) {
+                <br /><small class="muted">條件：<app-rich-text [text]="c.conditions" [known]="knownIds()" /></small>
+              }
+              @if (c.plan) {
+                <app-plan-steps [plan]="c.plan" [fallbackPrice]="c.entryPrice ?? c.baseClose" />
+              }
+              @if (c.exit) {
+                <app-exit-steps [exit]="c.exit" [avgCost]="c.avgCost ?? null" />
+              }
+            </li>
+          }
+        </ul>
+        <p class="hint muted">
+          ★ = 每日選股。結果在期滿（5／10／20 個交易日）後計分：買進看有沒有成交、先碰停利或停損；賣出／避開看之後有沒有跌。
+        </p>
+      }
+      }
+
+      @if (r.content.stocks?.length) {
+        <h3>個股復盤</h3>
+        <ul class="rationale">
+          @for (s of r.content.stocks; track s.stockId) {
+            <li>
+              <b>{{ s.stockId }}</b>：<app-rich-text [text]="s.review" [known]="knownIds()" />
+              @for (w of s.warnings ?? []; track $index) {
+                <br /><small class="warn">⚠ <app-rich-text [text]="w" [known]="knownIds()" /></small>
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (r.content.allocation?.summary) {
+        <h3>持股分配</h3>
+        <p class="pre"><app-rich-text [text]="r.content.allocation?.summary" [known]="knownIds()" /></p>
+      }
+      @if (r.content.simPlan || r.content.simOrders) {
+        <h3>AI 帳戶 <a class="sim-link" routerLink="/analyst/sim">看帳戶 →</a></h3>
+        @if (r.content.simPlan) {
+          <p class="pre"><app-rich-text [text]="r.content.simPlan" [known]="knownIds()" /></p>
+        }
+        @if (r.content.simOrders; as orders) {
+          @if (!orders.length) {
+            <p class="muted">這次沒有下單。</p>
+          } @else {
+            <ul class="sim-orders">
+              @for (o of orders; track $index) {
+                <li>
+                  <b>{{ o.stockId }}</b> {{ o.side === 'BUY' ? '買' : '賣' }}
+                  <span class="num">{{ o.type === 'OPEN' ? '開盤價' : o.price }} × {{ o.shares }} 股</span>
+                  @if (o.reason) {
+                    <small class="muted">— <app-rich-text [text]="o.reason" [known]="knownIds()" /></small>
+                  }
+                </li>
+              }
+            </ul>
+            <small class="muted">程式驗證不過的單列在下方「程式驗證拿掉的內容」。</small>
+          }
+        } @else {
+          <p class="muted">維持之前的掛單。</p>
+        }
+      }
+      @if (r.content.usNewsImpact; as u) {
+        <h3>美股新聞的影響</h3>
+        <p class="pre">
+          {{ u.changed ? '有改變判斷：' + (u.detail ?? '') : '沒有改變判斷' }}
+        </p>
+      }
+      @if (r.content.reflection) {
+        <h3>反省</h3>
+        <p class="pre"><app-rich-text [text]="r.content.reflection" [known]="knownIds()" /></p>
+      }
+      @if (r.validation.length) {
+        <h3>程式驗證拿掉的內容</h3>
+        <ul class="bullets muted">
+          @for (v of r.validation; track $index) {
+            <li>{{ v }}</li>
+          }
+        </ul>
+      }
+      @if (r.content.sources?.length) {
+        <h3>參考新聞</h3>
+        <ul class="bullets">
+          @for (s of r.content.sources; track $index) {
+            <li>
+              @if (s.url?.startsWith('https://')) {
+                <a [href]="s.url" target="_blank" rel="noopener noreferrer">{{ s.title || s.url }}</a>
+              } @else {
+                {{ s.title }}
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+}
+
+<section class="card">
+  <div class="card-head">
+    <h2>筆記本</h2>
+    @if (pendingRules().length) {
+      <span class="badge">{{ pendingRules().length }} 條規則待核准</span>
+    }
+  </div>
+  <p class="hint muted">
+    筆記是 AI 自己的觀察，僅供它下次參考；規則必須有至少 10 筆判斷當證據，而且要你核准才會生效（AI 之後必須遵守）。
+  </p>
+  @if (!lessons().length) {
+    <p class="muted">還沒有筆記。</p>
+  } @else {
+    <ul class="lessons">
+      @for (l of lessons(); track l.id) {
+        <li>
+          <div class="lesson-main">
+            <span class="tag">{{ l.kind === 'RULE' ? '規則' : '筆記' }}</span>
+            {{ l.text }}
+            @if (l.evidence) {
+              <br /><small class="muted">證據：{{ l.evidence }}</small>
+            }
+            <br /><small class="muted">
+              {{ lessonStatus[l.status] }}{{ l.sampleSize !== null ? '・樣本 ' + l.sampleSize : '' }}
+            </small>
+          </div>
+          <div class="lesson-actions">
+            @if (l.kind === 'RULE' && l.status === 'PROPOSED') {
+              <button type="button" class="primary small" [disabled]="busy()" (click)="decide(l, 'APPROVED')">
+                核准
+              </button>
+              <button type="button" class="ghost small" [disabled]="busy()" (click)="decide(l, 'REJECTED')">
+                駁回
+              </button>
+            } @else if (l.status === 'APPROVED' || l.status === 'ACTIVE') {
+              <button type="button" class="ghost small" [disabled]="busy()" (click)="decide(l, 'RETIRED')">
+                封存
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

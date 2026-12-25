@@ -1,0 +1,32 @@
+name: Frontend CI
+
+# 不接 pull request 觸發
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'auto-trade-frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: auto-trade-frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: auto-trade-frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

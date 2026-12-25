@@ -1,0 +1,272 @@
+<app-stock-picker (selected)="onSelect($event)" />
+<app-stock-tabs />
+
+@if (!stockId()) {
+  <div class="notice">
+    輸入股票代號查看 K 線、KD、MACD、趨勢檢核、關鍵價位與歷史波動。全部只用日 K 計算，查一檔只花 2
+    次 FinMind 額度（日 K、股票名稱）。
+  </div>
+} @else if (bars().loading || bars().data || bars().error) {
+  <div class="layout">
+    <section class="card main">
+      <div class="title-row">
+        <h2>
+          <span class="num">{{ stockId() }}</span>
+          {{ info().data?.name ?? '' }}
+        </h2>
+        @if (info().data?.industry) {
+          <span class="muted">{{ info().data?.industry }}</span>
+        }
+      </div>
+      @if (latest(); as l) {
+        <div class="stats">
+          <span class="big num {{ f.trend(l.change) }}">{{ f.price(l.bar.close) }}</span>
+          <span class="num {{ f.trend(l.change) }}"
+            >{{ f.signed(l.change, 2) }}（{{ f.pct(l.pct) }}）</span
+          >
+          <span class="muted num">{{ l.bar.date }}</span>
+        </div>
+      }
+      @if (bars().loading) {
+        <p class="loading">載入中…</p>
+      } @else if (bars().error) {
+        <p class="error">● {{ bars().error }}</p>
+      } @else if (chartBars().length) {
+        <div class="seg small" role="group" aria-label="K 線週期">
+          @for (o of intervals; track o.value) {
+            <button
+              type="button"
+              [class.on]="interval() === o.value"
+              (click)="setInterval(o.value)"
+            >
+              {{ o.label }}
+            </button>
+          }
+        </div>
+        <app-price-chart
+          [bars]="chartBars()"
+          [height]="320"
+          [visibleBars]="visibleBars()"
+          (rangeChange)="range.set($event)"
+          (hoverChange)="hover.set($event)"
+        />
+        <app-indicator-chart
+          title="KD(9,3,3)"
+          [dates]="dates()"
+          [lines]="kdLines()"
+          [guides]="[20, 80]"
+          [bounds]="[0, 100]"
+          [markers]="kdMarks()"
+          [height]="110"
+          [range]="range()"
+          [hoverIndex]="hover()"
+        />
+        <app-indicator-chart
+          title="MACD(12,26,9)"
+          [dates]="dates()"
+          [lines]="macdLines()"
+          [histogram]="macdHist()"
+          [markers]="macdMarks()"
+          [height]="120"
+          [range]="range()"
+          [hoverIndex]="hover()"
+        />
+        <p class="hint muted">
+          拖曳或縮放上方 K 線，KD、MACD 會跟著移動。▲ 是黃金交叉（快線往上穿過慢線）、▼
+          是死亡交叉；KD 只標低檔黃金交叉、高檔死亡交叉。KD 反應快、假訊號多；MACD
+          反應慢、比較適合看中期方向。
+        </p>
+      } @else {
+        <p class="muted">沒有資料（代號可能不存在）。</p>
+      }
+    </section>
+
+    @if (daily().length) {
+      <div class="side rail">
+        @if (check(); as c) {
+          <section class="card">
+            <div class="title-row">
+              <h2>趨勢檢核</h2>
+              <span
+                class="badge"
+                [class.bull]="c.verdict === '偏多'"
+                [class.bear]="c.verdict === '偏空'"
+                >{{ c.verdict }} {{ c.passed }} / {{ c.total }}</span
+              >
+            </div>
+            <p class="hint">
+              8 個是非題（日 K）。6 項以上偏多、2 項以下偏空。描述現在的趨勢結構，不代表接下來會漲。
+            </p>
+            <ul class="checks">
+              @for (i of c.items; track i.label) {
+                <li [class.pass]="i.pass === true" [class.fail]="i.pass === false">
+                  <span class="mark" aria-hidden="true">{{
+                    i.pass === null ? '–' : i.pass ? '✓' : '✗'
+                  }}</span>
+                  <span class="label">{{ i.label }}</span>
+                  <span class="detail num muted">{{ i.detail }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (forward(); as s) {
+          <section class="card">
+            <h2>{{ s.horizon }} 日歷史區間</h2>
+            <p class="hint">
+              過去 {{ s.years }} 年，任一天買進、持有 {{ s.horizon }} 個交易日的結果（{{
+                s.samples
+              }}
+              個樣本）。這是「這檔股票平常會動多少」，不是預測。
+            </p>
+            <div class="range-bar" aria-hidden="true">
+              <span
+                class="outer"
+                [style.left.%]="s.bar.outerLeft"
+                [style.width.%]="s.bar.outerWidth"
+              ></span>
+              <span
+                class="inner"
+                [style.left.%]="s.bar.innerLeft"
+                [style.width.%]="s.bar.innerWidth"
+              ></span>
+              <span class="mid" [style.left.%]="s.bar.mid"></span>
+              <span class="zero" [style.left.%]="s.bar.zero"></span>
+            </div>
+            <p class="range-note muted">
+              上漲機率
+              <b class="num">{{ s.upRate.toFixed(0) }}%</b
+              >（這是基準：之後看任何訊號的勝率，都要比這個高才有意義）
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>{{ s.horizon }} 日漲跌</th>
+                    <th>換算股價</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of s.rows; track r.label) {
+                    <tr>
+                      <td>{{ r.label }}</td>
+                      <td class="num {{ f.trend(r.pct) }}">{{ f.pct(r.pct, 1) }}</td>
+                      <td class="num">{{ f.price(r.price) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      </div>
+    }
+  </div>
+
+  @if (daily().length) {
+    <div class="layout">
+      @if (levels(); as k) {
+        <section class="card narrow">
+          <h2>關鍵價位</h2>
+          <p class="hint">
+            上方的價位是可能的壓力、下方是可能的支撐（日 K）。距離是相對目前收盤的漲跌幅。
+          </p>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                @for (l of k.above; track l.label) {
+                  <tr>
+                    <td>{{ l.label }}</td>
+                    <td class="num">{{ f.price(l.price) }}</td>
+                    <td class="num up">{{ f.pct(l.distPct, 1) }}</td>
+                  </tr>
+                }
+                <tr class="now">
+                  <td>目前收盤</td>
+                  <td class="num">{{ f.price(k.close) }}</td>
+                  <td class="num muted">{{ k.date.slice(5) }}</td>
+                </tr>
+                @for (l of k.below; track l.label) {
+                  <tr>
+                    <td>{{ l.label }}</td>
+                    <td class="num">{{ f.price(l.price) }}</td>
+                    <td class="num down">{{ f.pct(l.distPct, 1) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (k.atr !== null) {
+            <dl class="kv atr">
+              <dt>ATR(14)</dt>
+              <dd class="num">
+                {{ f.price(k.atr) }} 元<span class="muted">（約 {{ k.atrPct!.toFixed(1) }}%）</span>
+              </dd>
+              <dt>收盤 − 2×ATR</dt>
+              <dd class="num">{{ f.price(k.stop) }}</dd>
+            </dl>
+            <p class="hint">
+              ATR 是這檔股票一天平均會震動的幅度。停損設得比 1 個 ATR 還近，很容易被正常波動洗掉；
+              很多人用「收盤 − 2×ATR」當停損參考。這是常見做法，不是建議。
+            </p>
+          }
+        </section>
+      }
+
+      <section class="card wide">
+        <h2>近期訊號</h2>
+        <p class="hint">
+          近 60 個交易日的 KD、MACD 交叉（日 K）。單一訊號準確率有限，搭配趨勢一起看。
+        </p>
+        @if (signals().length) {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>指標</th>
+                  <th>訊號</th>
+                  <th>收盤</th>
+                  <th>說明</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of signalsShown(); track s.date + s.name) {
+                  <tr>
+                    <td class="num">{{ s.date.slice(5) }}</td>
+                    <td>{{ s.name }}</td>
+                    <td [class.up]="s.dir === 'golden'" [class.down]="s.dir === 'death'">
+                      {{ s.dir === 'golden' ? '▲ 黃金交叉' : '▼ 死亡交叉' }}
+                    </td>
+                    <td class="num">{{ f.price(s.close) }}</td>
+                    <td class="muted">{{ s.note }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (signals().length > signalLimit) {
+            <button type="button" class="more" (click)="showAllSignals.set(!showAllSignals())">
+              {{ showAllSignals() ? '收合' : '顯示全部 ' + signals().length + ' 筆' }}
+            </button>
+          }
+        } @else {
+          <p class="muted">近 60 個交易日沒有交叉。</p>
+        }
+      </section>
+    </div>
+  }
+
+  <p class="attribution">
+    資料來源：<a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind</a
+    >。僅供參考，不構成投資建議。圖表：<a
+      href="https://www.tradingview.com/"
+      target="_blank"
+      rel="noopener"
+      >TradingView Lightweight Charts™</a
+    >（Copyright © 2025 TradingView, Inc.）<br />
+    指標都用收盤後的日 K 計算，股價約 17:30 更新。
+  </p>
+}
