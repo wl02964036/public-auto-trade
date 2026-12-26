@@ -1,6 +1,7 @@
 package com.autotrade.collect;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -13,7 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import com.autotrade.global.GlobalClient;
 import com.autotrade.job.JobContext;
 
 /** 外資期貨與匯率（需要 PostgreSQL，CI 會提供） */
@@ -21,6 +24,10 @@ import com.autotrade.job.JobContext;
 @Import(FakeFinmindConfig.class)
 class ForeignFlowsJobTests {
 
+    @MockitoBean
+    private GlobalClient web;
+    @Autowired
+    private AdminSentimentController sentiment;
     @Autowired
     private ForeignFlowsJob job;
     @Autowired
@@ -64,6 +71,45 @@ class ForeignFlowsJobTests {
         finmind.reset();
         jdbc.update("DELETE FROM futures_institutional");
         jdbc.update("DELETE FROM fx_daily");
+        jdbc.update("DELETE FROM market_sentiment");
+        when(web.text(ForeignFlowsJob.PUT_CALL)).thenReturn("""
+                [{"Date":"20261106","PutVolume":"1","CallVolume":"1","PutCallVolumeRatio%":"125.24","PutOI":"1","CallOI":"1","PutCallOIRatio%":"59.95"},
+                {"Date":"20261105","PutCallVolumeRatio%":"-","PutCallOIRatio%":"-"}]
+                """);
+    }
+
+    private static Map<String, Object> mtx(String date, String contract, String session, long openInterest) {
+        return Map.of("futures_id", "MTX", "date", date, "contract_date", contract, "trading_session", session,
+                "open_interest", openInterest);
+    }
+
+    private static Map<String, Object> mtxInst(String date, String who, long longOi, long shortOi) {
+        Map<String, Object> m = oi(date, who, longOi, shortOi);
+        m.put("futures_id", "MTX");
+        return m;
+    }
+
+    @Test
+    void computesRetailSentimentFromMiniFutures() {
+        finmind.put("TaiwanFuturesInstitutionalInvestors", "TX", List.of(oi("2026-11-06", "外資", 18000, 56000)));
+        finmind.put("TaiwanExchangeRate", "USD", List.of(fx("2026-11-06", 32.72, 32.82)));
+        finmind.put("TaiwanFuturesDaily", "MTX", List.of(mtx("2026-11-06", "202611", "position", 40000),
+                mtx("2026-11-06", "202611W2", "position", 10000), mtx("2026-11-06", "202611", "after_market", 999),
+                mtx("2026-11-06", "202611/202612", "position", 777), mtx("2026-11-05", "202611", "position", 40000)));
+        finmind.put("TaiwanFuturesInstitutionalInvestors", "MTX", List.of(mtxInst("2026-11-06", "外資", 5000, 15000),
+                mtxInst("2026-11-06", "投信", 0, 100), mtxInst("2026-11-06", "自營商", 1000, 3900),
+                mtxInst("2026-11-05", "外資", 1, 1)));
+        job.run(ctx, LocalDate.of(2026, 11, 6));
+
+        // 11/5 法人只到一筆、賣買權比不是數字：整天不收
+        List<Map<String, Object>> rows = sentiment.list();
+        assertThat(rows).hasSize(1);
+        Map<String, Object> r = rows.get(0);
+        // （19,000 − 6,000）÷ 50,000 = 26%
+        assertThat(r.get("retail").toString()).isEqualTo("26.00");
+        assertThat(r.get("pcVolume").toString()).isEqualTo("125.24");
+        assertThat(r.get("pcOi").toString()).isEqualTo("59.95");
+        assertThat(((Number) r.get("foreignNetOi")).longValue()).isEqualTo(-38000L);
     }
 
     @Test
