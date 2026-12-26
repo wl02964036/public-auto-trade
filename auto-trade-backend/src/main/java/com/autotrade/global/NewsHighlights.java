@@ -82,7 +82,7 @@ public final class NewsHighlights {
         return w.length() > 5 ? w.replaceAll("(ing|ed|es|s)$", "") : w;
     }
 
-    static boolean noise(String title) {
+    public static boolean noise(String title) {
         return NOISE.matcher(title).find();
     }
 
