@@ -36,7 +36,7 @@ public final class NewsHighlights {
     private static final Pattern WORD = Pattern.compile("[a-z][a-z0-9\\-]+|\\d+-[a-z]");
     /** 投資教學、農場標題 */
     private static final Pattern NOISE = Pattern.compile("\\bshould you\\b|\\bbetter buy\\b|\\bcould (turn|make)\\b"
-            + "|\\bmillionaire\\b|\\b\\d+ (\\w+ )?(stocks?|etfs?|reasons?)\\b|prediction:|\\bif you('d)? invested\\b"
+            + "|\\bmillionaire\\b|\\b\\d+ (\\w+ ){0,3}(stocks?|etfs?|reasons?)\\b|prediction:|\\bif you('d)? invested\\b"
             + "|\\binvestment in\\b.*\\b(worth|ago)\\b|\\bis it too late\\b|\\bto buy (now|and hold|in|hand)\\b"
             + "|\\b(a )?(stock )?buy(, sell,? or hold)?( right)? now\\b|\\bcramer\\b|\\bhistory says\\b|\\bforever\\b"
             + "|market (report|forecast|size)|global forecast", Pattern.CASE_INSENSITIVE);

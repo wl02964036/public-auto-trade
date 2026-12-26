@@ -31,7 +31,7 @@ class NewsHighlightsTests {
                 a("Yahoo", "Senate hearing rattles suppliers"),
                 a("Yahoo", "3 Stocks to buy now before the senate hearing")));
         for (int i = 0; i < 12; i++) {
-            list.add(a("Yahoo", "Memory supplier discusses inventory and packaging number " + i));
+            list.add(a("Yahoo", "Memory supplier discusses inventory and packaging plans " + i));
         }
         return list;
     }
