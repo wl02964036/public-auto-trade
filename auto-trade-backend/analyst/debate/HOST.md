@@ -20,8 +20,8 @@
 3. **第一輪**：用 Task 工具同時開兩個子代理，各自獨立，**不要把你的看法或對方的內容告訴它們**：
    - 唱多：「讀 auto-trade-backend/analyst/debate/BULL.md 並照著做。第一輪。名單：…（代號）」→ 寫到 `analyst-out/bull.json`
    - 唱空：「讀 auto-trade-backend/analyst/debate/BEAR.md 並照著做。第一輪。名單：…（代號）」→ 寫到 `analyst-out/bear.json`
-   等兩個都寫完再往下。
-4. **第二輪**：挑**意見最分歧的 3～5 檔**（一定包含你考慮買進或賣出的），再各開一次子代理，請它們讀對方的檔案逐檔反駁 → `analyst-out/bull-reply.json`、`analyst-out/bear-reply.json`。
+   **兩個要在同一則訊息裡一起開，而且都設 `run_in_background: false`**（前景執行，等結果回來）。你一停下來沒有呼叫工具，整場就結束了，不會有人叫醒你；所以絕對不要說「等他們跑完」就停。兩個檔案都寫好再往下。
+4. **第二輪**：挑**意見最分歧的 3～5 檔**（一定包含你考慮買進或賣出的），再各開一次子代理（一樣前景執行），請它們讀對方的檔案逐檔反駁 → `analyst-out/bull-reply.json`、`analyst-out/bear-reply.json`。
 5. **裁決**，把結果寫到 `analyst-out/report.json`。
 
 子代理失敗就重試一次；還是失敗，就自己照那份角色說明補寫，並在 `simNote` 註明。
