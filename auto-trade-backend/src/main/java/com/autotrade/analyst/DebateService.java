@@ -18,6 +18,7 @@ import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import com.autotrade.collect.SentimentRepository;
 
@@ -142,6 +143,15 @@ public class DebateService {
         Files.writeString(dir.resolve("pack.json"), ReportService.prettyJson(pack));
         Files.writeString(dir.resolve("candidates.json"), ReportService.prettyJson(index));
         log.add("討論名單 " + subjects.size() + " 檔，候選 " + index.size() + " 檔（主持人最多挑 " + MAX_CANDIDATES + " 檔）");
+        return log;
+    }
+
+    /** 試跑：檔案照樣寫出來，開戶與結算全部還原 */
+    @Transactional
+    public List<String> prepareDry(Path dir, long admin, Map<String, Object> full) throws IOException {
+        List<String> log = new ArrayList<>(prepare(dir, admin, full));
+        TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        log.add("試跑：資料庫的變動已還原");
         return log;
     }
 

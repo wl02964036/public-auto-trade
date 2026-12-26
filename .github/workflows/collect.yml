@@ -20,6 +20,11 @@ on:
         required: false
         type: string
         default: ''
+      dry_run:
+        description: '試跑（只有 ai-debate 用）：不存檔、不開戶，結果只放在 log repo'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -118,6 +123,7 @@ jobs:
           APP_ANALYST_WAIT: ${{ steps.pick.outputs.ai_kind != 'CHAT' && steps.pick.outputs.ai_kind != 'WEEKLY' && steps.pick.outputs.ai_kind != 'EVENT' }}
           # 這一步就認領後台的排隊紀錄：Claude 撰寫期間後台顯示「執行中」（最後的 Run 步驟接續同一筆）
           APP_ANALYST_JOB: ${{ steps.pick.outputs.job }}
+          APP_ANALYST_DRY_RUN: ${{ inputs.dry_run }}
           APP_ANALYST_RUN_ID: ${{ inputs.run_id }}
         run: |
           java -jar "$RUNNER_TEMP/app.jar" > "$RUNNER_TEMP/export.log" 2>&1 || { echo "::error::匯出資料包失敗，原因看 log repo 或後台「執行紀錄」"; exit 1; }
@@ -200,6 +206,7 @@ jobs:
         run: echo "${{ steps.build.outputs.sha }}  $RUNNER_TEMP/app.jar" | sha256sum -c -
 
       - name: Run ${{ steps.pick.outputs.job }}
+        if: ${{ !(inputs.dry_run && steps.pick.outputs.ai_kind == 'DEBATE') }}
         working-directory: auto-trade-backend
         env:
           SPRING_PROFILES_ACTIVE: runner
@@ -257,6 +264,9 @@ jobs:
                               ("程式輸出", f"{tmp}/run.log"), ("執行紀錄", "auto-trade-backend/run-summary.txt")]:
               if os.path.exists(path):
                   parts.append(f"\n===== {title} =====\n" + open(path, encoding="utf-8", errors="replace").read())
+          if env["JOB"] == "ai-debate" and os.path.isdir("analyst-out"):  # 雙方的原文也留著，方便檢討
+              for f in sorted(os.listdir("analyst-out")):
+                  parts.append(f"\n===== {f} =====\n" + open(f"analyst-out/{f}", encoding="utf-8", errors="replace").read())
           text = "".join(parts)
           secrets = {v.strip() for k, v in env.items() if k.startswith("MASK_") and v.strip()}
           url = env.get("MASK_1", "").removeprefix("jdbc:")

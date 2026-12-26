@@ -111,7 +111,7 @@ public class AnalystCommand implements ApplicationRunner, ExitCodeGenerator {
     private boolean skipToday(Path out, Long runId) throws java.io.IOException {
         String job = env.getProperty("app.analyst.job");
         String kind = "ai-report-postmarket".equals(job) || DebateJob.KEY.equals(job) ? "POSTMARKET" : "ai-report-premarket".equals(job) ? "PREMARKET" : null;
-        if (kind == null || dayCheck == null) {
+        if (kind == null || dayCheck == null || dryRun()) {
             return false;
         }
         java.util.Optional<String> reason = dayCheck.skipReason(kind);
@@ -175,7 +175,8 @@ public class AnalystCommand implements ApplicationRunner, ExitCodeGenerator {
         java.util.Map<String, Object> pack = new java.util.LinkedHashMap<>(packs.build(admin, !weekly));
         if (DebateJob.KEY.equals(env.getProperty("app.analyst.job"))) {
             // 多空辯論：只給篩過的檔案，不寫出原本 AI 的判斷、帳戶與成績
-            for (String line : debates.prepare(out.toAbsolutePath().getParent(), admin, pack)) {
+            for (String line : dryRun() ? debates.prepareDry(out.toAbsolutePath().getParent(), admin, pack)
+                    : debates.prepare(out.toAbsolutePath().getParent(), admin, pack)) {
                 log.info(line);
                 if (runId != null) {
                     jobService.noteRun(runId, line);
@@ -217,6 +218,12 @@ public class AnalystCommand implements ApplicationRunner, ExitCodeGenerator {
         if (runId != null) {
             jobService.noteRun(runId, "資料包已匯出，交給 Claude 撰寫（約 5～30 分鐘）");
         }
+    }
+
+    /** 多空辯論試跑：休市日也跑、資料庫的變動全部還原，結果只看不存 */
+    private boolean dryRun() {
+        return DebateJob.KEY.equals(env.getProperty("app.analyst.job"))
+                && "true".equalsIgnoreCase(env.getProperty("app.analyst.dry-run"));
     }
 
     static final String WEEKLY_JOB = "ai-report-weekly";
