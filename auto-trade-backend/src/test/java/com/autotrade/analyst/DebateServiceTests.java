@@ -133,6 +133,28 @@ class DebateServiceTests {
         assertThat(sims.cash(solo)).isEqualTo(250_000);
     }
 
+    /** 核心（大盤 ETF）不設移動停損，資料包就不給那個價位；衛星照舊 */
+    @Test
+    void onlySatellitesGetATrailingStop() {
+        stocks.upsertStock(solo, "9917", null);
+        stocks.saveLot(solo, "9917", LotKind.NORMAL, 10, new BigDecimal("500"));
+        stocks.upsertStock(admin, "0050", null);
+        stocks.saveLot(admin, "0050", LotKind.NORMAL, 10, new BigDecimal("1000"));
+        Map<String, Object> pack = packs.build(admin);
+        assertThat(holdingKeys(pack, "0050", "sim")).isNotEmpty().doesNotContain("trailing");
+        assertThat(holdingKeys(pack, "9917", "sim")).contains("trailing");
+        assertThat(holdingKeys(pack, "0050", "stocks")).isNotEmpty().doesNotContain("trailing");
+        assertThat(holdingKeys(pack, "9917", "stocks")).contains("trailing");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<String> holdingKeys(Map<String, Object> pack, String id, String where) {
+        List<Map<String, Object>> list = (List<Map<String, Object>>) (where.equals("sim")
+                ? ((Map<String, Object>) pack.get("sim")).get("holdings") : pack.get("stocks"));
+        Map<String, Object> row = list.stream().filter(m -> id.equals(m.get("stockId"))).findFirst().orElseThrow();
+        return where.equals("sim") ? row.keySet() : ((Map<String, Object>) row.get("holding")).keySet();
+    }
+
     @Test
     void exportedFilesNeverContainTheOriginalAisWork() throws Exception {
         jdbc.update("""

@@ -110,7 +110,9 @@ public class DataPackService {
             }
             if (!s.lots().isEmpty()) {
                 Map<String, Object> h = holding(s, (Double) m.get("close"), broker);
-                h.put("trailing", trailing(s.stockId(), d, null));
+                if (!PriceMath.isEtf(s.stockId())) {
+                    h.put("trailing", trailing(s.stockId(), d, null));
+                }
                 m.put("holding", h);
                 holdingCost += ((Number) h.get("cost")).longValue();
                 normalCost += Math.round(s.lots().stream().filter(l -> l.kind() == LotKind.NORMAL)
@@ -333,11 +335,14 @@ public class DataPackService {
         }
     }
 
-    /** AI 帳戶持股的移動停損：從這次買進的第一筆成交日起算 */
+    /** AI 帳戶持股的移動停損：從這次買進的第一筆成交日起算。大盤 ETF 是核心、不設移動停損，不給（給了 AI 會每天解釋「只供參考」） */
     @SuppressWarnings("unchecked")
     private void addTrailing(long ownerId, Map<String, Object> sim, LocalDate d) {
         for (Map<String, Object> h : (List<Map<String, Object>>) sim.getOrDefault("holdings", List.of())) {
             String id = (String) h.get("stockId");
+            if (PriceMath.isEtf(id)) {
+                continue;
+            }
             Date first = jdbc.queryForObject("""
                     SELECT min(o.trade_date) FROM sim_order o JOIN app_user u ON u.id = o.user_id
                     WHERE u.ai_owner_id = ? AND o.stock_id = ? AND o.side = 'BUY' AND o.status = 'FILLED'

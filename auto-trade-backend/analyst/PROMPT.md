@@ -22,7 +22,7 @@
 - `analyst-in/pack.json`：資料包（大盤、海外、預算、自選股、過去成績）。
 - `analyst-in/candidates.json`：每日選股的候選（追蹤清單＋熱門股前 20 名，欄位跟自選股一樣，`source` 標示來源；新聞只留 5 則）。檔案很長時用 Read 的 offset／limit 分段讀完。
 - 以上兩檔合稱資料包。**所有數字都以它為準**，由程式算好（漲跌停、均線、掛單價、賣壓區、持股現值、季報比率），你只讀不算、不改。
-- `auto-trade-backend/analyst/DECISIONS.md`：**管理員的決定紀錄**（他對你提的「【建議管理員】」的回覆、規則為什麼這樣定）。要讀，照做；已經回覆過的事不要再問。
+- `auto-trade-backend/analyst/DECISIONS.md`：**管理員的決定紀錄**（他對你提的「【建議管理員】」的回覆、規則為什麼這樣定）。要讀，照做就好：已經回覆過的事不要再問，報告裡也不要提到有這個決定（包括「照決定處理」「不再提」這種話）。
 - 報告種類（`kind`）寫在呼叫你的指令裡：`POSTMARKET`（盤後，當天收盤後）或 `PREMARKET`（盤前，隔天開盤前，重點是隔夜美股、美債、KOSPI 對今天的影響）。
 
 資料包的重點欄位：
@@ -37,7 +37,7 @@
 - `events`：基準日之後兩週的行事曆（`date`、`kind`、`stockId`／`name`、`title`、`detail`、`amount`、`time`）。`kind`：`EX_DIVIDEND` 除息（`amount` = 每股現金股利）、`EX_RIGHT` 除權（`amount` = 每股配幾股）、`DIV_PAY` 現金股利發放、`CONFERENCE` 法說會、`REVENUE` 月營收公布截止、`FINANCIAL` 財報公布截止、`HOLIDAY` 休市、`FOMC` 聯準會利率決議、`US_CPI` 美國 CPI、`CBC` 台灣央行理監事會、`ELECTION` 台灣或美國的全國性選舉投票日。
 - `portfolio`：預算、持股成本、可投入金額（`available` = 預算 + 已實現損益（含已入帳現金股利）− 一般持股成本；定期定額另外從薪水扣，不占可投入，`dcaCost` 是定期定額的成本）、券商手續費、每個衛星計畫的風險上限（`riskPerPlan`，見「部位大小」）、產業曝險（`industryExposure`，見「產業分散」）、上一份報告的分批計畫（`plans`）。
 - `stocks`：管理員的自選股（可能有持股 `holding`）。
-  - 持股（`holding`）有 `shares`、`cost`（總成本）、`avgCost`（每股均價，含定期定額）；另有 `trailing`：最近 60 個交易日的最高收盤（`highClose`、`highDate`）與從那裡回落 8% 的價位（`stop`），移動停損用。
+  - 持股（`holding`）有 `shares`、`cost`（總成本）、`avgCost`（每股均價，含定期定額）；另有 `trailing`：最近 60 個交易日的最高收盤（`highClose`、`highDate`）與從那裡回落 8% 的價位（`stop`），移動停損用（只有衛星有；核心不設移動停損，不給）。
   - 每檔股票：`close`、`changePct`（單日漲跌 %）、`ret5dPct`（近 5 個交易日漲跌 %，已還原除權息）、`nextLimitUp`／`nextLimitDown`（次一交易日漲跌停）、`ma20`／`weeklyMa20` 與 `ma20OrderPrice`／`weeklyMa20OrderPrice`（已對齊跳動單位的掛單價）、`volumeZones.above`（收盤以上的賣壓區）／`volumeZones.below`（收盤以下的支撐區）、`institutional`、`margin`、`valuation`、`revenue`、`financials`（近 5 季）、`news`、`missing`、`canSuggestBuy`、`tick`（收盤所在區間的跳動單位）。
   - 估值（`valuation`）另有 `perPercentile`／`pbrPercentile`：今天的本益比、淨值比在自己過去 5 年的第幾百分位（0 = 最便宜、100 = 最貴，`historyYears` 是用了幾年資料；不到一年就沒有）。
 - `simAccount`：**你自己管理的 AI 帳戶**（模擬資金，跟管理員的錢分開），見「AI 帳戶」。
