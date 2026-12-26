@@ -86,6 +86,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: '研究報告', path: '/analyst/reports' },
       { label: '成績單', path: '/analyst/scorecard' },
       { label: 'AI 帳戶', path: '/analyst/sim' },
+      { label: '多空辯論', path: '/analyst/debate' },
       { label: '對話', path: '/analyst/chat' },
     ],
   },

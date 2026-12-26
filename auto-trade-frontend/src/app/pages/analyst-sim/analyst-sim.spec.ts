@@ -132,4 +132,30 @@ describe('AnalystSim', () => {
     expect(text).toContain('複製你當時的持股');
     httpMock.verify();
   });
+
+  it('switches to the debate account and compares it with the AI account', () => {
+    TestBed.configureTestingModule({
+      imports: [AnalystSim],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(AnalystSim);
+    const httpMock = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelectorAll<HTMLButtonElement>('.seg button')[1].click();
+    httpMock.expectOne('/api/admin/debates/account').flush({
+      ...account,
+      mirror: true,
+      owner: { date: '2026-10-19', total: 290000, returnPct: -3.34 },
+      soloReturnPct: 0.46,
+    });
+    // 慢回來的 AI 帳戶不能蓋掉辯論帳戶
+    httpMock.expectOne('/api/admin/analyst/sim').flush({ opened: false });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('同期 AI 帳戶');
+    expect(el.textContent).toContain('1.20 個百分點');
+    expect(el.textContent).not.toContain('你的帳戶');
+    expect(el.textContent).not.toContain('重設 AI 帳戶');
+    httpMock.verify();
+  });
 });

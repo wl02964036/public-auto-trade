@@ -1,8 +1,32 @@
-<div class="notice">
-  AI 分析師自己管的模擬帳戶（影子帳戶）：開戶那天複製你當時的一般持股與可投入現金，之後完全照 AI 的判斷操作；你改預算（例如年終加錢）時同一天同步入金。
-  AI 在每份報告下單，隔一個交易日依實際行情撮合（限價碰到才成交、扣手續費與證交稅、不自動停損停利），除權息自動入帳。
-  報酬率用時間加權（中途入金不算賺），跟「同樣的錢全部買 0050」和你自己的帳戶（一般持股＋可投入，不含定期定額）比。這裡的錢都是假的。
+<div class="seg" role="group" aria-label="看哪個帳戶">
+  <button
+    type="button"
+    [class.on]="!debate()"
+    [attr.aria-pressed]="!debate()"
+    (click)="show(false)"
+  >
+    AI 帳戶
+  </button>
+  <button type="button" [class.on]="debate()" [attr.aria-pressed]="debate()" (click)="show(true)">
+    辯論帳戶
+  </button>
 </div>
+
+@if (debate()) {
+  <div class="notice">
+    <a routerLink="/analyst/debate">多空辯論</a>自己管的模擬帳戶：開戶那天複製 AI
+    帳戶的持股與現金，之後照辯論的裁決下單，撮合規則跟 AI 帳戶一樣。
+    起點相同，所以兩邊的差距就是「先讓正反方吵過一輪」有沒有比較好。這裡的錢都是假的。
+  </div>
+} @else {
+  <div class="notice">
+    AI 分析師自己管的模擬帳戶（影子帳戶）：開戶那天複製你當時的一般持股與可投入現金，之後完全照 AI
+    的判斷操作；你改預算（例如年終加錢）時同一天同步入金。 AI
+    在每份報告下單，隔一個交易日依實際行情撮合（限價碰到才成交、扣手續費與證交稅、不自動停損停利），除權息自動入帳。
+    報酬率用時間加權（中途入金不算賺），跟「同樣的錢全部買
+    0050」和你自己的帳戶（一般持股＋可投入，不含定期定額）比。這裡的錢都是假的。
+  </div>
+}
 
 @if (error()) {
   <p class="error">● {{ error() }}</p>
@@ -11,9 +35,17 @@
 } @else if (data()!.opened === false) {
   <section class="card">
     <h2>還沒開戶</h2>
-    <p class="muted">
-      AI 帳戶會在下一次盤後報告（週一～五 22:00）自動開戶，從那天的收盤開始跟 0050 比；AI 在同一份報告下第一批單，下一個交易日撮合。
-    </p>
+    @if (debate()) {
+      <p class="muted">
+        辯論帳戶會在第一場多空辯論（週一～五 22:20）自動開戶，複製 AI
+        帳戶當天收盤的持股與現金，下一個交易日撮合第一批單。
+      </p>
+    } @else {
+      <p class="muted">
+        AI 帳戶會在下一次盤後報告（週一～五 22:00）自動開戶，從那天的收盤開始跟 0050 比；AI
+        在同一份報告下第一批單，下一個交易日撮合。
+      </p>
+    }
   </section>
 } @else {
   @let d = data()!;
@@ -29,7 +61,9 @@
       </div>
       <div>
         <span class="label">{{ d.benchmark.stockId }}</span>
-        <b class="num" [class]="f.trend(d.benchmark.returnPct)">{{ f.pct(d.benchmark.returnPct) }}</b>
+        <b class="num" [class]="f.trend(d.benchmark.returnPct)">{{
+          f.pct(d.benchmark.returnPct)
+        }}</b>
       </div>
       @if (excess() !== null) {
         <div>
@@ -37,7 +71,19 @@
           <b class="num">{{ Math.abs(excess()!).toFixed(2) }} 個百分點</b>
         </div>
       }
-      @if (d.mirror && d.owner) {
+      @if (debate() && d.soloReturnPct != null) {
+        <div>
+          <span class="label">同期 AI 帳戶</span>
+          <b class="num" [class]="f.trend(d.soloReturnPct)">{{ f.pct(d.soloReturnPct) }}</b>
+        </div>
+      }
+      @if (vsSolo() !== null) {
+        <div>
+          <span class="label">{{ vsSolo()! >= 0 ? '贏' : '輸' }} AI 帳戶</span>
+          <b class="num">{{ Math.abs(vsSolo()!).toFixed(2) }} 個百分點</b>
+        </div>
+      }
+      @if (!debate() && d.mirror && d.owner) {
         <div>
           <span class="label">你的帳戶</span>
           <b class="num" [class]="f.trend(d.owner.returnPct)">{{ f.pct(d.owner.returnPct) }}</b>
@@ -51,15 +97,17 @@
       }
     </div>
     <p class="muted small">
-      現金 <span class="num">{{ money(d.cash) }}</span> ・ 持股市值 <span class="num">{{ money(d.marketValue) }}</span> ・
-      {{ d.startDate }} 開戶{{ d.mirror ? '（複製你當時的持股）' : '' }}，起始資產 <span class="num">{{ money(d.startCash) }}</span>
+      現金 <span class="num">{{ money(d.cash) }}</span> ・ 持股市值
+      <span class="num">{{ money(d.marketValue) }}</span> ・ {{ d.startDate }} 開戶{{
+        debate() ? '（複製 AI 帳戶當時的持股）' : d.mirror ? '（複製你當時的持股）' : ''
+      }}，起始資產 <span class="num">{{ money(d.startCash) }}</span>
     </p>
     @if (curve().length > 1) {
       <app-compare-chart
         [points]="curve()"
-        labelA="AI 帳戶"
+        [labelA]="debate() ? '辯論帳戶' : 'AI 帳戶'"
         [labelB]="d.benchmark.stockId"
-        [labelC]="d.mirror ? '你的帳戶' : null"
+        [labelC]="debate() ? 'AI 帳戶' : d.mirror ? '你的帳戶' : null"
         [height]="200"
         [format]="pctFormat"
       />
@@ -129,9 +177,15 @@
           <li>
             <div class="head">
               <b>{{ label(o.stockId, o.name) }}</b>
-              <span class="tag" [class.buy]="o.side === 'BUY'">{{ o.side === 'BUY' ? '買' : '賣' }}</span>
-              <span class="num">{{ orderPrice(o) }} × {{ o.shares.toLocaleString('zh-TW') }} 股</span>
-              <small class="muted">{{ o.baseDate }} 報告下的單，下一個交易日有效</small>
+              <span class="tag" [class.buy]="o.side === 'BUY'">{{
+                o.side === 'BUY' ? '買' : '賣'
+              }}</span>
+              <span class="num"
+                >{{ orderPrice(o) }} × {{ o.shares.toLocaleString('zh-TW') }} 股</span
+              >
+              <small class="muted"
+                >{{ o.baseDate }} {{ debate() ? '辯論' : '報告' }}下的單，下一個交易日有效</small
+              >
             </div>
             @if (o.reason) {
               <p class="why">{{ o.reason }}</p>
@@ -171,38 +225,59 @@
                   @if (o.status === 'FILLED') {
                     <span class="num">成交 {{ f.price(o.fillPrice) }}</span>
                   } @else {
-                    <span class="muted">{{ statuses[o.status] }}{{ o.note ? '：' + o.note : '' }}</span>
+                    <span class="muted"
+                      >{{ statuses[o.status] }}{{ o.note ? '：' + o.note : '' }}</span
+                    >
                   }
                 </td>
                 <td class="num">{{ money(o.amount) }}</td>
-                <td class="num">{{ o.status === 'FILLED' ? money((o.fee ?? 0) + (o.tax ?? 0)) : '—' }}</td>
+                <td class="num">
+                  {{ o.status === 'FILLED' ? money((o.fee ?? 0) + (o.tax ?? 0)) : '—' }}
+                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
     }
-    <p class="muted small">
-      下單理由寫在<a routerLink="/analyst/reports">研究報告</a>的「AI 帳戶」段落。
-    </p>
+    @if (debate()) {
+      <p class="muted small">
+        下單理由寫在<a routerLink="/analyst/debate">多空辯論</a>的「辯論帳戶下的單」。
+      </p>
+    } @else {
+      <p class="muted small">
+        下單理由寫在<a routerLink="/analyst/reports">研究報告</a>的「AI 帳戶」段落。
+      </p>
+    }
   </section>
 
-  <section class="card danger-zone">
-    <h2>重設 AI 帳戶</h2>
-    <p class="muted small">
-      清空 AI 帳戶的持股、交易紀錄、掛單、分批計畫與每日總資產，從最新交易日重新開始：複製你現在的一般持股（股數、成本）與可投入現金（不含定期定額），
-      0050 對照與你自己帳戶的比較也從那天重算。你沒有預算也沒有持股時，改用 30 萬現金開始。
-    </p>
-    <button type="button" class="danger-btn" (click)="askReset()">重設 AI 帳戶</button>
-  </section>
+  @if (!debate()) {
+    <section class="card danger-zone">
+      <h2>重設 AI 帳戶</h2>
+      <p class="muted small">
+        清空 AI
+        帳戶的持股、交易紀錄、掛單、分批計畫與每日總資產，從最新交易日重新開始：複製你現在的一般持股（股數、成本）與可投入現金（不含定期定額），
+        0050 對照與你自己帳戶的比較也從那天重算。你沒有預算也沒有持股時，改用 30
+        萬現金開始。辯論帳戶也會一起清掉，下一場辯論再重新複製。
+      </p>
+      <button type="button" class="danger-btn" (click)="askReset()">重設 AI 帳戶</button>
+    </section>
+  }
 }
 
 @if (confirming()) {
   <div class="modal-backdrop" (click)="confirming.set(false)"></div>
-  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-desc">
+  <div
+    class="modal"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="reset-title"
+    aria-describedby="reset-desc"
+  >
     <h2 id="reset-title">確定要重設 AI 帳戶？</h2>
     <p id="reset-desc">
-      <b>這個動作無法復原。</b>AI 帳戶的持股、交易紀錄、等待成交的掛單、分批計畫和每日總資產會全部刪除，從最新交易日複製你現在的一般持股與可投入現金重新開始。
+      <b>這個動作無法復原。</b>AI
+      帳戶的持股、交易紀錄、等待成交的掛單、分批計畫和每日總資產會全部刪除，從最新交易日複製你現在的一般持股與可投入現金重新開始。
       請先確認「我的」頁的持股與預算是最新的。
     </p>
     <p class="muted small">研究報告本身不會刪除。</p>
@@ -210,7 +285,14 @@
       <p class="error">● {{ resetError() }}</p>
     }
     <div class="modal-actions">
-      <button type="button" class="ghost-btn" (click)="confirming.set(false)" [disabled]="resetting()">取消</button>
+      <button
+        type="button"
+        class="ghost-btn"
+        (click)="confirming.set(false)"
+        [disabled]="resetting()"
+      >
+        取消
+      </button>
       <button type="button" class="danger-btn" (click)="doReset()" [disabled]="resetting()">
         {{ resetting() ? '重設中…' : '確定重設' }}
       </button>

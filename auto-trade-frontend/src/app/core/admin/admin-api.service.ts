@@ -14,6 +14,8 @@ import {
   SimAccount,
   Scorecard,
   ChatMessage,
+  DebateDetail,
+  DebateSummary,
   Lesson,
   ReportDetail,
   ReportSummary,
@@ -98,6 +100,20 @@ export class AdminApiService {
 
   simAccount(): Observable<SimAccount> {
     return this.http.get<SimAccount>(`${this.base}/analyst/sim`);
+  }
+
+  /** 多空辯論（最近 60 篇） */
+  debates(): Observable<DebateSummary[]> {
+    return this.http.get<DebateSummary[]>(`${this.base}/debates`);
+  }
+
+  debate(id: number): Observable<DebateDetail> {
+    return this.http.get<DebateDetail>(`${this.base}/debates/${id}`);
+  }
+
+  /** 辯論帳戶（還沒開戶時只有 opened: false） */
+  debateAccount(): Observable<SimAccount> {
+    return this.http.get<SimAccount>(`${this.base}/debates/account`);
   }
 
   analystToday(): Observable<AnalystToday> {

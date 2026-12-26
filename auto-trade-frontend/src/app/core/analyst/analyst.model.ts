@@ -368,7 +368,54 @@ export interface SimAccount {
   /** 影子帳戶：管理員自己的帳戶（一般持股＋可投入）同期報酬 */
   owner?: { date: string | null; total: number | null; returnPct: number | null } | null;
   /** 累積報酬率走勢（%，時間加權） */
-  curve?: { date: string; ai: number | null; benchmark: number | null; owner?: number | null }[];
+  curve?: { date: string; ai: number | null; benchmark: number | null; owner?: number | null; solo?: number | null }[];
+  /** 辯論帳戶才有：原本 AI 帳戶從辯論帳戶開戶日起算的報酬 */
+  soloReturnPct?: number | null;
+}
+
+/** 多空辯論：列表 */
+export interface DebateSummary {
+  id: number;
+  dataDate: string;
+  headline: string;
+  items: number;
+  orders: number;
+}
+
+export interface DebateItem {
+  stockId: string;
+  name: string | null;
+  /** 辯論帳戶持股與 0050／管理員持股（只給意見）／候選 */
+  group: 'SIM' | 'MINE' | 'CANDIDATE';
+  close: number | null;
+  changePct: number | null;
+  bull: string[];
+  bear: string[];
+  bullReply: string;
+  bearReply: string;
+  side: 'BULL' | 'BEAR';
+  stance: 'BUY' | 'HOLD' | 'SELL' | 'WAIT';
+  confidence: number | null;
+  key: string;
+  wrongIf: string;
+  /** 理由沒變、沿用上一篇 */
+  carried: boolean;
+}
+
+export interface DebateDetail {
+  id: number;
+  dataDate: string;
+  createdAt: string;
+  content: {
+    headline: string;
+    market: { bull?: string; bear?: string; verdict?: string; sentiment?: string };
+    items: DebateItem[];
+    simNote: string;
+    orders: (ReportSimOrder & { name: string | null })[];
+  };
+  simPlans: PositionPlan[];
+  /** 程式把關拿掉的東西與原因 */
+  problems: string[];
 }
 
 /** 報告裡 AI 帳戶的掛單（AI 寫的原文） */

@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { AdminApiService } from '../../core/admin/admin-api.service';
 import { SimAccount, SimOrder, SimOrderStatus } from '../../core/analyst/analyst.model';
@@ -17,6 +17,7 @@ const STATUS_LABELS: Record<SimOrderStatus, string> = {
 /**
  * AI 帳戶（管理員）：AI 分析師自己管的 30 萬模擬帳戶。
  * 總資產與報酬率對照 0050、持股、等待成交的掛單、最近的成交紀錄。
+ * 可以切換到「辯論帳戶」（多空辯論下的單），那邊改跟原本的 AI 帳戶比。
  */
 @Component({
   selector: 'app-analyst-sim',
@@ -30,6 +31,11 @@ export class AnalystSim implements OnInit {
   protected readonly Math = Math;
   protected readonly statuses = STATUS_LABELS;
 
+  private readonly route = inject(ActivatedRoute);
+
+  /** 看哪個帳戶：原本的 AI、多空辯論（網址 ?account=debate） */
+  protected readonly debate = signal(false);
+
   protected readonly data = signal<SimAccount | null>(null);
   protected readonly error = signal<string | null>(null);
 
@@ -38,7 +44,7 @@ export class AnalystSim implements OnInit {
     const d = this.data();
     if (!d || d.opened === false) return [];
     if (d.curve?.length) {
-      return d.curve.map((p) => ({ date: p.date, a: p.ai ?? 0, b: p.benchmark, c: p.owner ?? null }));
+      return d.curve.map((p) => ({ date: p.date, a: p.ai ?? 0, b: p.benchmark, c: (this.debate() ? p.solo : p.owner) ?? null }));
     }
     const base = d.startCash;
     return d.nav.map((n) => ({
@@ -55,9 +61,17 @@ export class AnalystSim implements OnInit {
     return d.returnPct - d.benchmark.returnPct;
   });
 
+  /** 辯論帳戶贏原本的 AI 幾個百分點 */
+  protected readonly vsSolo = computed(() => {
+    const d = this.data();
+    if (!this.debate() || !d || d.opened === false || d.soloReturnPct == null) return null;
+    return d.returnPct - d.soloReturnPct;
+  });
+
   /** 影子帳戶：AI 贏你幾個百分點 */
   protected readonly vsOwner = computed(() => {
     const d = this.data();
+    if (this.debate()) return null;
     if (!d || d.opened === false || !d.mirror || d.owner?.returnPct == null) return null;
     return d.returnPct - d.owner.returnPct;
   });
@@ -90,9 +104,17 @@ export class AnalystSim implements OnInit {
   }
 
   ngOnInit(): void {
-    this.api.simAccount().subscribe({
-      next: (d) => this.data.set(d),
-      error: () => this.error.set('讀取 AI 帳戶失敗，請稍後再試'),
+    this.show(this.route.snapshot.queryParamMap.get('account') === 'debate');
+  }
+
+  protected show(debate: boolean): void {
+    this.debate.set(debate);
+    this.data.set(null);
+    this.error.set(null);
+    (debate ? this.api.debateAccount() : this.api.simAccount()).subscribe({
+      // 切換很快時，慢回來的那個不要蓋掉現在看的
+      next: (d) => this.debate() === debate && this.data.set(d),
+      error: () => this.debate() === debate && this.error.set('讀取帳戶失敗，請稍後再試'),
     });
   }
 

@@ -198,6 +198,12 @@ export const routes: Routes = [
               import('./pages/analyst-sim/analyst-sim').then((m) => m.AnalystSim),
           },
           {
+            path: 'debate',
+            title: '多空辯論 | Auto Trade',
+            loadComponent: () =>
+              import('./pages/analyst-debate/analyst-debate').then((m) => m.AnalystDebate),
+          },
+          {
             path: 'chat',
             title: '對話 | Auto Trade',
             loadComponent: () =>

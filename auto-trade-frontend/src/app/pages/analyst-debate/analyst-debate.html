@@ -1,0 +1,175 @@
+@if (error()) {
+  <p class="error">● {{ error() }}</p>
+}
+@if (list() === null) {
+  @if (!error()) {
+    <p class="loading">載入中…</p>
+  }
+} @else if (!list()!.length) {
+  <section class="card">
+    <h2>還沒有辯論</h2>
+    <p class="muted">
+      每個交易日 22:20，正方和反方會各自看同一份資料寫理由，再由主持人裁決，結果出現在這裡。 討論
+      0050、辯論帳戶的持股、你的持股，再加上最多 5 檔候選。
+    </p>
+  </section>
+} @else {
+  <div class="toolbar">
+    <label class="pick">
+      <span class="muted">哪一場</span>
+      <select (change)="open(+$any($event.target).value)">
+        @for (s of list()!; track s.id) {
+          <option [value]="s.id">{{ dateLabel(s.dataDate) }}・{{ s.items }} 檔</option>
+        }
+      </select>
+    </label>
+    <a routerLink="/analyst/sim" [queryParams]="{ account: 'debate' }">看辯論帳戶 →</a>
+  </div>
+
+  @if (selected(); as d) {
+    @let c = d.content;
+    <section class="card verdict-card">
+      <h2>{{ c.headline }}</h2>
+      @if (c.market.verdict) {
+        <p>{{ c.market.verdict }}</p>
+      }
+      <ul class="overview">
+        @for (i of c.items; track i.stockId) {
+          <li>
+            <button type="button" (click)="jump(i.stockId)">
+              <span class="who">{{ label(i.stockId, i.name) }}</span>
+              <span class="side" [class.bull]="i.side === 'BULL'" [class.bear]="i.side === 'BEAR'">
+                {{ i.side === 'BULL' ? '正方' : '反方' }}有理
+              </span>
+              <b class="stance">{{ stances[i.stance] }}</b>
+            </button>
+          </li>
+        }
+      </ul>
+      @if (c.market.bull || c.market.bear || c.market.sentiment) {
+        <details>
+          <summary>大盤的正反方說法</summary>
+          @if (c.market.bull) {
+            <h4 class="bull">正方</h4>
+            <p>{{ c.market.bull }}</p>
+          }
+          @if (c.market.bear) {
+            <h4 class="bear">反方</h4>
+            <p>{{ c.market.bear }}</p>
+          }
+          @if (c.market.sentiment) {
+            <h4>市場情緒</h4>
+            <p>{{ c.market.sentiment }}</p>
+          }
+        </details>
+      }
+    </section>
+
+    <section class="card">
+      <h2>辯論帳戶下的單</h2>
+      @if (!c.orders.length) {
+        <p class="muted">這場沒有下單。</p>
+      } @else {
+        <ul class="orders">
+          @for (o of c.orders; track $index) {
+            <li>
+              <b>{{ o.side === 'BUY' ? '買' : '賣' }} {{ label(o.stockId, o.name) }}</b>
+              <span class="num">
+                {{ o.type === 'OPEN' ? '開盤價' : f.price(o.price) }} ×
+                {{ o.shares.toLocaleString('zh-TW') }} 股
+              </span>
+              @if (o.reason) {
+                <p class="muted">{{ o.reason }}</p>
+              }
+            </li>
+          }
+        </ul>
+        <p class="muted small">下一個交易日有效，沒碰到價格就作廢。</p>
+      }
+      @if (c.simNote) {
+        <details>
+          <summary>主持人對帳戶的說明</summary>
+          <p>{{ c.simNote }}</p>
+        </details>
+      }
+    </section>
+
+    @for (g of groups(); track g.key) {
+      <h2 class="group">{{ g.title }}</h2>
+      @if (g.hint) {
+        <p class="muted small group-hint">{{ g.hint }}</p>
+      }
+      @for (i of g.items; track i.stockId) {
+        <article class="card item" [id]="'debate-' + i.stockId">
+          <header>
+            <h3>{{ label(i.stockId, i.name) }}</h3>
+            <span class="num">
+              {{ f.price(i.close) }}
+              <small [class]="f.trend(i.changePct)">{{ f.pct(i.changePct) }}</small>
+            </span>
+          </header>
+          <p class="ruling">
+            <b class="stance">{{ stances[i.stance] }}</b>
+            <span class="side" [class.bull]="i.side === 'BULL'" [class.bear]="i.side === 'BEAR'">
+              {{ i.side === 'BULL' ? '正方' : '反方' }}有理
+            </span>
+            @if (i.confidence) {
+              <span class="muted small">把握 {{ i.confidence }}／5</span>
+            }
+            @if (i.carried) {
+              <span class="muted small">理由沒變，沿用上一場</span>
+            }
+          </p>
+          <p>{{ i.key }}</p>
+          <p class="wrong"><b>什麼情況代表看錯</b>{{ i.wrongIf }}</p>
+          @if (i.bull.length || i.bear.length) {
+            <details>
+              <summary>正反方說法</summary>
+              <div class="sides">
+                <div>
+                  <h4 class="bull">正方：為什麼該買或續抱</h4>
+                  <ul>
+                    @for (t of i.bull; track $index) {
+                      <li>{{ t }}</li>
+                    }
+                  </ul>
+                  @if (i.bullReply) {
+                    <p class="reply"><b>回應反方</b>{{ i.bullReply }}</p>
+                  }
+                </div>
+                <div>
+                  <h4 class="bear">反方：為什麼不該買或該賣</h4>
+                  <ul>
+                    @for (t of i.bear; track $index) {
+                      <li>{{ t }}</li>
+                    }
+                  </ul>
+                  @if (i.bearReply) {
+                    <p class="reply"><b>回應正方</b>{{ i.bearReply }}</p>
+                  }
+                </div>
+              </div>
+            </details>
+          }
+        </article>
+      }
+    }
+
+    @if (d.problems.length) {
+      <section class="card">
+        <h2>程式擋下的內容</h2>
+        <ul class="plain">
+          @for (p of d.problems; track $index) {
+            <li>{{ p }}</li>
+          }
+        </ul>
+      </section>
+    }
+    <p class="muted small foot">
+      資料到 {{ d.dataDate }}，{{ d.createdAt }} 完成。正反方是同一個 AI
+      分開扮演，看的是同一份資料，參考用，不是投資建議。
+    </p>
+  } @else if (!error()) {
+    <p class="loading">載入中…</p>
+  }
+}

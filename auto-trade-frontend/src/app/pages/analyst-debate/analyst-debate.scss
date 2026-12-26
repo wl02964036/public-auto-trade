@@ -1,0 +1,219 @@
+.toolbar {
+  justify-content: space-between;
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  select {
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+  }
+}
+
+.card + .card {
+  margin-top: 16px;
+}
+
+.card h2 {
+  margin-bottom: 8px;
+}
+
+.card p {
+  margin: 0 0 8px;
+  line-height: 1.7;
+}
+
+.small {
+  font-size: 0.8125rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+// 台股慣例：偏多紅、偏空綠
+.bull {
+  color: var(--price-up);
+}
+
+.bear {
+  color: var(--price-down);
+}
+
+.overview {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  button {
+    display: grid;
+    grid-template-columns: 1fr auto 4em;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .side {
+    font-size: 0.8125rem;
+  }
+
+  .stance {
+    text-align: right;
+  }
+}
+
+.orders,
+.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  li:first-child {
+    padding-top: 0;
+  }
+
+  b {
+    margin-right: 8px;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 0.875rem;
+  }
+
+  + p {
+    margin-top: 10px;
+  }
+}
+
+.plain li {
+  font-size: 0.875rem;
+}
+
+.group {
+  margin: 28px 0 10px;
+  font-size: 1.0625rem;
+}
+
+.group-hint {
+  margin: -4px 0 10px;
+}
+
+.item {
+  scroll-margin-top: 116px;
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-bottom: 6px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.ruling {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+
+  .stance {
+    font-size: 1.125rem;
+  }
+}
+
+.wrong {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-size: 0.875rem;
+
+  b {
+    display: block;
+  }
+}
+
+details {
+  margin-top: 8px;
+
+  summary {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    color: var(--accent);
+    cursor: pointer;
+
+    &::before {
+      content: '＋';
+      margin-right: 6px;
+    }
+  }
+
+  &[open] summary::before {
+    content: '－';
+  }
+
+  h4 {
+    margin: 4px 0;
+    font-size: 0.9375rem;
+  }
+}
+
+.sides {
+  display: grid;
+  gap: 16px;
+
+  ul {
+    margin: 0 0 8px;
+    padding-left: 1.2em;
+    line-height: 1.7;
+  }
+
+  @media (min-width: 760px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.reply {
+  font-size: 0.875rem;
+
+  b {
+    display: block;
+  }
+}
+
+.foot {
+  margin-top: 20px;
+}
