@@ -118,7 +118,7 @@ public class JobRepository {
                 + "WHEN 'QUEUED' THEN 'GitHub Actions 沒有開始執行（逾時）' ELSE '執行逾時或中斷' END "
                 + "WHERE (status = 'QUEUED' AND started_at < now() - interval '30 minutes') "
                 + "OR (status = 'RUNNING' AND started_at < now() - interval '6 hours') "
-                + "OR (status = 'RUNNING' AND job_key IN ('ai-report-postmarket', 'ai-report-premarket', 'ai-report-weekly', 'ai-chat', 'ai-event') "
+                + "OR (status = 'RUNNING' AND job_key IN ('ai-report-postmarket', 'ai-report-premarket', 'ai-report-weekly', 'ai-chat', 'ai-event', 'ai-debate') "
                 + "AND started_at < now() - interval '90 minutes')");
     }
 

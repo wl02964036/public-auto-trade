@@ -93,6 +93,13 @@ public class AnalystCommand implements ApplicationRunner, ExitCodeGenerator {
         }
     }
 
+    private DebateService debates;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDebates(DebateService debates) {
+        this.debates = debates;
+    }
+
     private ReportDayCheck dayCheck;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -103,7 +110,7 @@ public class AnalystCommand implements ApplicationRunner, ExitCodeGenerator {
     /** 休市日不寫盤前／盤後報告：留下 skip.txt（collect.yml 看到就不叫 Claude），存檔那一步也會照同樣規則跳過 */
     private boolean skipToday(Path out, Long runId) throws java.io.IOException {
         String job = env.getProperty("app.analyst.job");
-        String kind = "ai-report-postmarket".equals(job) ? "POSTMARKET" : "ai-report-premarket".equals(job) ? "PREMARKET" : null;
+        String kind = "ai-report-postmarket".equals(job) || DebateJob.KEY.equals(job) ? "POSTMARKET" : "ai-report-premarket".equals(job) ? "PREMARKET" : null;
         if (kind == null || dayCheck == null) {
             return false;
         }
@@ -166,6 +173,22 @@ public class AnalystCommand implements ApplicationRunner, ExitCodeGenerator {
         boolean weekly = WEEKLY_JOB.equals(env.getProperty("app.analyst.job"));
         // 候選另存一檔，主檔比較好讀（週報不需要候選股）
         java.util.Map<String, Object> pack = new java.util.LinkedHashMap<>(packs.build(admin, !weekly));
+        if (DebateJob.KEY.equals(env.getProperty("app.analyst.job"))) {
+            // 多空辯論：只給篩過的檔案，不寫出原本 AI 的判斷、帳戶與成績
+            for (String line : debates.prepare(out.toAbsolutePath().getParent(), admin, pack)) {
+                log.info(line);
+                if (runId != null) {
+                    jobService.noteRun(runId, line);
+                }
+            }
+            java.util.Set<String> sites = new java.util.TreeSet<>();
+            collectHosts(pack, sites);
+            Files.writeString(out.resolveSibling("fetch-domains.txt"), String.join("\n", sites) + "\n");
+            if (runId != null) {
+                jobService.noteRun(runId, "辯論資料已匯出，交給 Claude 主持（約 10～30 分鐘）");
+            }
+            return;
+        }
         Object candidates = pack.remove("candidates");
         Files.writeString(out, ReportService.prettyJson(pack));
         Path cand = out.resolveSibling("candidates.json");

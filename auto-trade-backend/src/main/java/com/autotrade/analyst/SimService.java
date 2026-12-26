@@ -148,22 +148,71 @@ public class SimService {
                     uid, Date.valueOf(start), cash, "開戶：複製管理員的可投入");
         }
         for (Map<String, Object> l : lots) {
-            String id = (String) l.get("stock_id");
-            long shares = ((Number) l.get("shares")).longValue();
-            BigDecimal cost = (BigDecimal) l.get("cost");
-            myStockRepository.upsertStock(uid, id, null);
-            myStockRepository.saveLot(uid, id, LotKind.NORMAL, shares, cost);
-            // 開戶當天的持股記成一筆交易：除權息入帳看「除權息日前一天持有的股數」要用到
-            jdbc.update("""
-                    INSERT INTO user_trade (user_id, stock_id, kind, side, trade_date, shares, amount, fee, tax, status)
-                    VALUES (?, ?, 'NORMAL', 'BUY', ?, ?, ?, 0, 0, 'CONFIRMED')
-                    """, uid, id, Date.valueOf(start), shares, cost.setScale(0, RoundingMode.HALF_UP).longValue());
+            openingLot(uid, (String) l.get("stock_id"), ((Number) l.get("shares")).longValue(),
+                    (BigDecimal) l.get("cost"), start);
         }
         Broker b = myStocks.broker(ownerId);
         myStockRepository.saveBroker(uid, b.broker(), b.feeDiscount(), b.minFee());
         saveNav(uid, start, cash, mv, total, total);
         saveOwnerNav(ownerId, start, cash, mv);
         return find(ownerId).orElseThrow();
+    }
+
+    /**
+     * 多空辯論帳戶：複製一個 AI 帳戶現在的持股（股數、成本）與現金另開一個，之後各走各的。
+     * 掛在原帳戶底下（ai_owner_id = 原帳戶的使用者），所以 ownerId 用原帳戶的使用者 id；不是影子帳戶，不同步入金。
+     */
+    @Transactional
+    public Account openCopy(long sourceUserId) {
+        if (find(sourceUserId).isPresent()) {
+            return find(sourceUserId).orElseThrow();
+        }
+        LocalDate start = latestTradingDate();
+        List<Map<String, Object>> lots = jdbc.queryForList(
+                "SELECT stock_id, sum(shares) AS shares, sum(cost) AS cost FROM user_lot WHERE user_id = ? "
+                        + "GROUP BY stock_id ORDER BY stock_id", sourceUserId);
+        long cash = cash(sourceUserId);
+        long mv = 0;
+        for (Map<String, Object> l : lots) {
+            BigDecimal close = close((String) l.get("stock_id"), start);
+            if (close != null) {
+                mv += SellCost.amount(((Number) l.get("shares")).longValue(), close.doubleValue());
+            }
+        }
+        long total = cash + mv;
+        if (start == null || total <= 0) {
+            throw new IllegalStateException("沒有收盤資料或原帳戶沒有資產，不能複製");
+        }
+        long uid = jdbc.queryForObject("""
+                INSERT INTO app_user (google_sub, display_name, role, ai_owner_id)
+                VALUES (?, '多空辯論帳戶', 'MEMBER', ?) RETURNING id
+                """, Long.class, "ai-account:" + sourceUserId, sourceUserId);
+        jdbc.update("""
+                INSERT INTO sim_account (user_id, start_date, start_cash, benchmark, benchmark_start)
+                VALUES (?, ?, ?, ?, ?)
+                """, uid, Date.valueOf(start), total, BENCHMARK, close(BENCHMARK, start));
+        if (cash != 0) {
+            jdbc.update("INSERT INTO sim_cash (user_id, trade_date, kind, amount, note) VALUES (?, ?, 'DEPOSIT', ?, ?)",
+                    uid, Date.valueOf(start), cash, "開戶：複製 AI 帳戶的現金");
+        }
+        for (Map<String, Object> l : lots) {
+            openingLot(uid, (String) l.get("stock_id"), ((Number) l.get("shares")).longValue(),
+                    (BigDecimal) l.get("cost"), start);
+        }
+        Broker b = myStocks.broker(sourceUserId);
+        myStockRepository.saveBroker(uid, b.broker(), b.feeDiscount(), b.minFee());
+        saveNav(uid, start, cash, mv, total, total);
+        return find(sourceUserId).orElseThrow();
+    }
+
+    /** 開戶時複製來的持股：也記成一筆交易，除權息入帳看「除權息日前一天持有的股數」要用到 */
+    private void openingLot(long uid, String id, long shares, BigDecimal cost, LocalDate start) {
+        myStockRepository.upsertStock(uid, id, null);
+        myStockRepository.saveLot(uid, id, LotKind.NORMAL, shares, cost);
+        jdbc.update("""
+                INSERT INTO user_trade (user_id, stock_id, kind, side, trade_date, shares, amount, fee, tax, status)
+                VALUES (?, ?, 'NORMAL', 'BUY', ?, ?, ?, 0, 0, 'CONFIRMED')
+                """, uid, id, Date.valueOf(start), shares, cost.setScale(0, RoundingMode.HALF_UP).longValue());
     }
 
     /** 擁有者的可投入（預算 + 已實現損益 − 一般持股成本，不小於 0）；沒有預算當 0 */

@@ -150,21 +150,7 @@ public class DataPackService {
         pack.put("portfolio", portfolio);
         pack.put("stocks", list);
         // AI 帳戶（AI 自己管的模擬帳戶）
-        Map<String, Object> sim = new LinkedHashMap<>();
-        sim.put("ownerId", userId);
-        sims.snapshotIfOpened(userId, d, 10, 10).ifPresentOrElse(snap -> {
-            sim.putAll(snap);
-            sim.remove("curve");
-            sim.put("plans", withWaiting(analyst.latestSimPlans(), d));
-            if (snap.get("total") instanceof Number total) {
-                sim.put("riskPerPlan", PositionPlan.riskLimit(total.doubleValue()));
-            }
-            addTrailing(userId, sim, d);
-            sim.put("industryExposure", simExposure(sim));
-        }, () -> {
-            sim.put("opened", false);
-            sim.put("holdings", List.of());
-        });
+        Map<String, Object> sim = simAccount(userId, d, analyst.latestSimPlans());
         pack.put("simAccount", sim);
         pack.put("events", events(userId, d));
         // 市場大事（管理員記的，已確認的才算）
@@ -204,6 +190,31 @@ public class DataPackService {
         sim.put("stocks", simStocks);
         pack.put("track", track());
         return pack;
+    }
+
+    /**
+     * 模擬帳戶的狀態：現金、持股（含移動停損）、分批計畫、產業曝險。
+     *
+     * @param userId 帳戶的擁有者（AI 帳戶 = 管理員；多空辯論帳戶 = 原本的 AI 帳戶）
+     * @param plans  上一份的分批計畫
+     */
+    Map<String, Object> simAccount(long userId, LocalDate d, List<Map<String, Object>> plans) {
+        Map<String, Object> sim = new LinkedHashMap<>();
+        sim.put("ownerId", userId);
+        sims.snapshotIfOpened(userId, d, 10, 10).ifPresentOrElse(snap -> {
+            sim.putAll(snap);
+            sim.remove("curve");
+            sim.put("plans", withWaiting(plans, d));
+            if (snap.get("total") instanceof Number total) {
+                sim.put("riskPerPlan", PositionPlan.riskLimit(total.doubleValue()));
+            }
+            addTrailing(userId, sim, d);
+            sim.put("industryExposure", simExposure(sim));
+        }, () -> {
+            sim.put("opened", false);
+            sim.put("holdings", List.of());
+        });
+        return sim;
     }
 
     /** AI 帳戶的產業曝險（產業從 stock_info 查） */
