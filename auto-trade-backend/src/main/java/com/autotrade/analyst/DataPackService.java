@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import com.autotrade.collect.MarketDataRepository;
+import com.autotrade.global.NewsHighlights;
 import com.autotrade.mystock.MyStockModels.Broker;
 import com.autotrade.mystock.MyStockModels.Lot;
 import com.autotrade.mystock.MyStockModels.LotKind;
@@ -384,10 +385,12 @@ public class DataPackService {
         return t;
     }
 
-    /** 美股新聞（finnhub 原文）：大盤最近 36 小時 15 則、每檔個股最近 72 小時 5 則，時間是台北時間 */
+    /** 美股新聞（finnhub 原文）：大盤最近 36 小時 15 則、每檔個股最近 72 小時 5 則（去掉農場標題），
+     * hot 是最近 48 小時很多篇在報的事；時間是台北時間 */
     private Map<String, Object> usNews() {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("note", "第三方（finnhub）原文轉錄，不得引用其中的數字；請在報告 usNewsImpact 註明有沒有因此改變判斷");
+        out.put("hot", hotNews());
         out.put("market", usNewsRows("-", 36, 15));
         Map<String, Object> company = new LinkedHashMap<>();
         for (String s : com.autotrade.global.UsNewsJob.SYMBOLS) {
@@ -398,12 +401,36 @@ public class DataPackService {
     }
 
     private List<Map<String, Object>> usNewsRows(String symbol, int hours, int limit) {
-        return jdbc.queryForList("""
+        List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT to_char(published_at AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI') AS time, source,
                        headline AS title, left(summary, 200) AS summary, url
                 FROM us_news WHERE symbol = ? AND published_at > now() - make_interval(hours => ?)
                 ORDER BY published_at DESC LIMIT ?
-                """, symbol, hours, limit);
+                """, symbol, hours, limit * 6);
+        List<Map<String, Object>> good = rows.stream()
+                .filter(r -> !NewsHighlights.noise(String.valueOf(r.get("title")))).limit(limit).toList();
+        return good.isEmpty() ? rows.stream().limit(limit).toList() : good;
+    }
+
+    /** 最近 48 小時很多篇在報的事（最多 5 件），跟再之前 14 天比哪些關鍵字突然變多 */
+    private List<Map<String, Object>> hotNews() {
+        List<NewsHighlights.Article> recent = jdbc.query("""
+                SELECT to_char(published_at AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI'), symbol, source, headline, url
+                FROM us_news WHERE published_at > now() - interval '48 hours' ORDER BY published_at DESC, id
+                """, (rs, i) -> new NewsHighlights.Article(rs.getString(1), rs.getString(2), rs.getString(3),
+                rs.getString(4), rs.getString(5)));
+        List<String> before = jdbc.queryForList("""
+                SELECT headline FROM us_news
+                WHERE published_at BETWEEN now() - interval '16 days' AND now() - interval '48 hours'
+                """, String.class);
+        return NewsHighlights.pick(recent, before, 5).stream().map(e -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("articles", e.articles());
+            m.put("keywords", e.keywords());
+            m.put("top", e.top().stream().map(a -> Map.of("time", a.time(), "source", String.valueOf(a.source()),
+                    "title", a.title(), "url", a.url())).toList());
+            return m;
+        }).toList();
     }
 
     /** 海外行情：每個代號最近 5 筆（新到舊）；settled=false 是 Yahoo 暫定值 */

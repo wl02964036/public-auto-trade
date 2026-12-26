@@ -32,7 +32,7 @@
 - `market.foreignFlows`：**外資動向的輔助指標**（最近 10 個交易日）：`futuresForeignNetOi` 台指期外資淨未平倉（多 − 空，口；負數 = 淨空單，`change` 是當天增減）、`usdTwd` 新台幣匯率（臺灣銀行即期中價，數字變大 = 新台幣貶值）。外資常先在期貨加空單、匯出時新台幣走貶，可以用來描述外資現在偏多還是偏空、有沒有轉向；**它們不是買賣訊號**，停損、續抱照規則判斷。
 - `market.futuresNight`：台指期**夜盤**（基準日 15:00～隔天 05:00，`forTradeDate` 是它所屬的交易日、`contract` 合約月份、`change`／`changePct` 跟基準日一般時段結算價比）。null 代表夜盤還沒收或沒資料。**盤前報告一定要提**：夜盤的漲跌是台股今天開盤最直接的參考（大跌時開盤價常常直接反映一部分），掛單價、停損與信心要考慮它。盤後報告寫的時候夜盤還在交易，通常是 null。
 - `global`：海外行情，每個代號最近 5 筆（新到舊）。`settled=false` 是暫定值。KOSPI 跟台股同時段，同一天不是領先指標。
-- `usNews`：美股新聞（finnhub 第三方原文，大盤 `market` 與半導體相關個股 `company`：MU、TSM、NVDA、AMAT、LRCX、ASML、INTC）。盤前報告特別要看。**不得引用其中的數字**，連結可以算進新聞的 15 篇額度。
+- `usNews`：美股新聞（finnhub 第三方原文，大盤 `market` 與半導體相關個股 `company`：MU、TSM、NVDA、AMAT、LRCX、ASML、INTC）。`hot` 是程式依報導量挑的**最近 48 小時大事**（`articles` 幾篇在報、`keywords`、`top` 代表標題；只看報導量，不代表重要或正確，也可能混進無關的事）：跟半導體、AI、台股或整體市場有關的，要在 `market.review` 用一句話說清楚是什麼事、對台股可能的影響；無關的跳過，前一份報告寫過又沒有新進展的不重複。盤前報告特別要看。**不得引用其中的數字**，連結可以算進新聞的 15 篇額度。
 - `marketNotes`：**市場大事**（管理員記的、已確認的事實：國安基金進場、選舉結果、戰爭、央行意外動作…），`date` 事件日（可能已發生，也可能是近期預定的）、`title`、`detail`。見判斷規則 12。
 - `events`：基準日之後兩週的行事曆（`date`、`kind`、`stockId`／`name`、`title`、`detail`、`amount`、`time`）。`kind`：`EX_DIVIDEND` 除息（`amount` = 每股現金股利）、`EX_RIGHT` 除權（`amount` = 每股配幾股）、`DIV_PAY` 現金股利發放、`CONFERENCE` 法說會、`REVENUE` 月營收公布截止、`FINANCIAL` 財報公布截止、`HOLIDAY` 休市、`FOMC` 聯準會利率決議、`US_CPI` 美國 CPI、`CBC` 台灣央行理監事會、`ELECTION` 台灣或美國的全國性選舉投票日。
 - `portfolio`：預算、持股成本、可投入金額（`available` = 預算 + 已實現損益（含已入帳現金股利）− 一般持股成本；定期定額另外從薪水扣，不占可投入，`dcaCost` 是定期定額的成本）、券商手續費、每個衛星計畫的風險上限（`riskPerPlan`，見「部位大小」）、產業曝險（`industryExposure`，見「產業分散」）、上一份報告的分批計畫（`plans`）。

@@ -33,8 +33,9 @@ public class UsNewsJob implements JobDefinition {
 
     public static final List<String> SYMBOLS = List.of("MU", "TSM", "NVDA", "AMAT", "LRCX", "ASML", "INTC");
     static final int BACK_DAYS = 2;
-    static final int MARKET_LIMIT = 30;
-    static final int PER_SYMBOL = 20;
+    /** 存多一點才算得出「哪件事很多篇在報」（NVDA 兩天常有兩百多則，只存最新 20 則會漏掉大事） */
+    static final int MARKET_LIMIT = 100;
+    static final int PER_SYMBOL = 100;
     static final String BASE = "https://finnhub.io/api/v1";
 
     private final GlobalClient client;
@@ -161,17 +162,26 @@ public class UsNewsJob implements JobDefinition {
         }
         valid.sort((a, b) -> Long.compare(((Number) b.get("datetime")).longValue(),
                 ((Number) a.get("datetime")).longValue()));
-        int n = 0;
-        for (Map<String, Object> r : valid.subList(0, Math.min(limit, valid.size()))) {
-            n += jdbc.update("""
+        List<Object[]> args = valid.stream().limit(limit).map(r -> new Object[] {symbol,
+                ((Number) r.get("id")).longValue(),
+                Timestamp.from(Instant.ofEpochSecond(((Number) r.get("datetime")).longValue())),
+                cut(str(r.get("source")), 100), cut(oneLine(str(r.get("headline"))), 500),
+                cut(oneLine(str(r.get("summary"))), 1000), cut(str(r.get("url")), 1000)}).toList();
+        if (args.isEmpty()) {
+            return 0;
+        }
+        int before = stored(symbol);
+        // 整批寫入：一則一趟的話，GitHub 到 Neon 每趟約 0.2 秒
+        jdbc.batchUpdate("""
                     INSERT INTO us_news (symbol, finnhub_id, published_at, source, headline, summary, url)
                     VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-                    """, symbol, ((Number) r.get("id")).longValue(),
-                    Timestamp.from(Instant.ofEpochSecond(((Number) r.get("datetime")).longValue())),
-                    cut(str(r.get("source")), 100), cut(oneLine(str(r.get("headline"))), 500),
-                    cut(oneLine(str(r.get("summary"))), 1000), cut(str(r.get("url")), 1000));
-        }
-        return n;
+                    """, args);
+        return stored(symbol) - before;
+    }
+
+    private int stored(String symbol) {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM us_news WHERE symbol = ?", Integer.class, symbol);
+        return n == null ? 0 : n;
     }
 
     private static String enc(String s) {

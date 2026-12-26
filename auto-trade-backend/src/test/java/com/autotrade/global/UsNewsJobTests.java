@@ -60,6 +60,18 @@ class UsNewsJobTests {
     }
 
     @Test
+    void storesUpToAHundredPerSymbol() {
+        long now = Instant.now().getEpochSecond();
+        when(client.text(contains("symbol=NVDA"))).thenReturn("[" + java.util.stream.LongStream.range(0, 130)
+                .mapToObj(i -> item(1000 + i, now - 60 * (i + 1), "NVDA", "https://x.com/n" + i))
+                .collect(java.util.stream.Collectors.joining(",")) + "]");
+        job.run(ctx);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM us_news WHERE symbol = 'NVDA'", Integer.class))
+                .isEqualTo(100);
+        assertThat(ctx.text()).contains("NVDA：收到 130，新增 100");
+    }
+
+    @Test
     void tokenNeverAppearsInErrors() {
         when(client.text(contains("symbol=TSM"))).thenThrow(new GlobalClient.GlobalException("HTTP 500", false));
         job.run(ctx);
