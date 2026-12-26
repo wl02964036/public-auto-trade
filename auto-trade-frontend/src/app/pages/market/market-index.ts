@@ -1,6 +1,10 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/auth/auth.service';
 import { InstitutionalDay, MarketMarginDay } from '../../core/market/market.model';
 import { MarketDataService, taipeiDate } from '../../core/market/market-data.service';
 import { BarInterval, aggregateBars } from '../../core/market/aggregate';
@@ -11,6 +15,15 @@ import { SeriesChart, SeriesPoint } from '../../shared/charts/series-chart';
 import { DailyBar } from '../../core/market/market.model';
 
 type IndexId = 'TAIEX' | 'TPEx';
+
+interface SentimentDay {
+  date: string;
+  /** 小台散戶多空比 %，正數 = 偏多 */
+  retail: number | null;
+  pcOi: number | null;
+  pcVolume: number | null;
+  foreignNetOi: number | null;
+}
 
 /**
  * 大盤：加權／櫃買指數 K 線、三大法人整體買賣超、融資融券。
@@ -25,6 +38,8 @@ type IndexId = 'TAIEX' | 'TPEx';
 export class MarketIndex implements OnInit {
   private readonly market = inject(MarketDataService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   protected readonly f = f;
 
   protected readonly source = this.market.defaultSource();
@@ -110,9 +125,26 @@ export class MarketIndex implements OnInit {
     };
   });
 
+  /** 市場情緒：只有管理員（後端 /api/admin/sentiment） */
+  private readonly sentimentDays = signal<SentimentDay[]>([]);
+  protected readonly sentiment = computed(() => {
+    const days = this.sentimentDays();
+    if (!days.length) return null;
+    const points = (k: 'retail' | 'pcOi'): SeriesPoint[] =>
+      days.flatMap((d) => (d[k] === null ? [] : [{ date: d.date, value: d[k]! }]));
+    return { retail: points('retail'), pcOi: points('pcOi'), recent: days.slice(-10).reverse() };
+  });
+  protected readonly pctFormat = (v: number) => `${v.toFixed(1)}%`;
+
   protected readonly yiFormat = (v: number) => f.yi(v);
 
   ngOnInit(): void {
+    if (this.auth.isAdmin()) {
+      this.http
+        .get<SentimentDay[]>(`${environment.apiBaseUrl}/api/admin/sentiment`)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ next: (d) => this.sentimentDays.set(d), error: () => undefined });
+    }
     if (this.needsToken) return;
     this.loadIndex();
     loadInto(

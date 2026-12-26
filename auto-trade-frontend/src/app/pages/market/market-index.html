@@ -220,6 +220,56 @@
     </section>
   </div>
 
+  @if (sentiment(); as s) {
+    <section class="card">
+      <h2>市場情緒</h2>
+      <p class="hint">
+        只有管理員看得到，目前也還沒給 AI 用。情緒指標看的是「極端」，平常的小波動沒有意義，也不是買賣訊號。
+      </p>
+      <div class="layout">
+        <div>
+          <h3>小台散戶多空比</h3>
+          <p class="hint">
+            正數代表散戶偏多、負數偏空（小型臺指扣掉三大法人推估）。常被當成反向指標，但準不準還要累積資料驗證
+          </p>
+          <app-series-chart [points]="s.retail" kind="bars" [height]="140" [format]="pctFormat" />
+        </div>
+        <div>
+          <h3>選擇權賣權／買權比（未平倉）</h3>
+          <p class="hint">
+            賣權未平倉對買權的比例。偏低代表市場看漲的部位多或上檔壓力大，偏高代表避險或下檔支撐多
+          </p>
+          <app-series-chart [points]="s.pcOi" kind="line" [height]="140" [format]="pctFormat" />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>散戶多空比</th>
+              <th>賣買權比（未平倉）</th>
+              <th>賣買權比（成交量）</th>
+              <th>外資台指期淨口數</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of s.recent; track d.date) {
+              <tr>
+                <td class="num">{{ d.date.slice(5) }}</td>
+                <td class="num {{ f.trend(d.retail) }}">{{ f.pct(d.retail) }}</td>
+                <td class="num">{{ d.pcOi === null ? '—' : d.pcOi + '%' }}</td>
+                <td class="num">{{ d.pcVolume === null ? '—' : d.pcVolume + '%' }}</td>
+                <td class="num {{ f.trend(d.foreignNetOi) }}">{{ f.signed(d.foreignNetOi, 0) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">資料源頭：臺灣期貨交易所。平日 21:20 更新。</p>
+    </section>
+  }
+
   <p class="attribution">
     資料來源：<a href="https://finmindtrade.com/" target="_blank" rel="noopener">FinMind</a
     >。僅供參考，不構成投資建議。圖表：<a
