@@ -150,7 +150,7 @@ class DebateServiceTests {
     @SuppressWarnings("unchecked")
     private static java.util.Set<String> holdingKeys(Map<String, Object> pack, String id, String where) {
         List<Map<String, Object>> list = (List<Map<String, Object>>) (where.equals("sim")
-                ? ((Map<String, Object>) pack.get("sim")).get("holdings") : pack.get("stocks"));
+                ? ((Map<String, Object>) pack.get("simAccount")).get("holdings") : pack.get("stocks"));
         Map<String, Object> row = list.stream().filter(m -> id.equals(m.get("stockId"))).findFirst().orElseThrow();
         return where.equals("sim") ? row.keySet() : ((Map<String, Object>) row.get("holding")).keySet();
     }
