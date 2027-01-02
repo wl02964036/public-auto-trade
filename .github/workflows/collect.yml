@@ -271,6 +271,11 @@ jobs:
           if (env["JOB"] == "ai-debate" or env["JOB"].startswith("ai-report-")) and os.path.isdir("analyst-out"):
               for f in sorted(os.listdir("analyst-out")):
                   parts.append(f"\n===== {f} =====\n" + open(f"analyst-out/{f}", encoding="utf-8", errors="replace").read())
+          # 盤前、盤後、週報：AI 讀的資料包也留一份，方便檢查 AI 有沒有讀錯數字（候選清單太大不存）
+          if env["JOB"].startswith("ai-report-"):
+              for f in ["pack.json", "weekly.json"]:
+                  if os.path.exists(f"analyst-in/{f}"):
+                      parts.append(f"\n===== analyst-in/{f} =====\n" + open(f"analyst-in/{f}", encoding="utf-8", errors="replace").read())
           text = "".join(parts)
           secrets = {v.strip() for k, v in env.items() if k.startswith("MASK_") and v.strip()}
           url = env.get("MASK_1", "").removeprefix("jdbc:")
