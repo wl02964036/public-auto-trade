@@ -91,12 +91,7 @@ public class DebateService {
         last.ifPresent(m -> {
             Map<String, Object> content = (Map<String, Object>) m.get("content");
             for (Map<String, Object> i : maps(content.get("items"))) {
-                Map<String, Object> p = new LinkedHashMap<>();
-                p.put("date", m.get("dataDate"));
-                for (String k : List.of("side", "stance", "key", "wrongIf")) {
-                    p.put(k, i.get(k));
-                }
-                previous.put(str(i.get("stockId")), p);
+                previous.put(str(i.get("stockId")), previousOf(i, str(m.get("dataDate"))));
             }
         });
 
@@ -112,7 +107,9 @@ public class DebateService {
             row.put("stockId", id);
             row.put("name", s.get("name"));
             row.put("group", group);
-            row.put("previous", previous.get(id));
+            Map<String, Object> p = previous.get(id);
+            row.put("previous", p);
+            row.put("mustDebate", mustDebate(p, s.get("close")));
             subjects.add(row);
         });
         Set<String> listed = new HashSet<>(subjects.stream().map(s -> str(s.get("stockId"))).toList());
@@ -209,6 +206,9 @@ public class DebateService {
             return s;
         };
 
+        Map<String, Map<String, Object>> previous = new HashMap<>();
+        latest().ifPresent(m -> maps(((Map<String, Object>) m.get("content")).get("items"))
+                .forEach(i -> previous.put(str(i.get("stockId")), previousOf(i, str(m.get("dataDate"))))));
         List<Map<String, Object>> items = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         int candidates = 0;
@@ -222,7 +222,11 @@ public class DebateService {
                 if (group.equals("CANDIDATE") && ++candidates > MAX_CANDIDATES) {
                     throw new IllegalArgumentException("候選超過 " + MAX_CANDIDATES + " 檔");
                 }
-                items.add(item(r, stockOf.apply(id), group));
+                Map<String, Object> item = item(r, stockOf.apply(id), group);
+                if (Boolean.TRUE.equals(item.get("carried"))) {
+                    carry(item, previous.get(id), problems);
+                }
+                items.add(item);
             } catch (IllegalArgumentException e) {
                 problems.add(id + "：" + e.getMessage());
             }
@@ -256,6 +260,46 @@ public class DebateService {
         long id = insert(d, "PUBLISHED", content, plans.stream().map(PositionPlan::toMap).toList(), problems, model);
         sims.storeOrders(solo, null, d, orders);
         return new Stored(id, true, items.size(), orders.size(), problems);
+    }
+
+    /** 收盤離上次裁決那天超過這個百分比，就不能沿用，要重新辯論 */
+    static final double CARRY_MAX_MOVE_PCT = 3;
+
+    /** 上次的裁決：沿用過的，日期與收盤都算最早裁決那天的（理由裡的數字是那天的） */
+    private static Map<String, Object> previousOf(Map<String, Object> i, String date) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        boolean carried = Boolean.TRUE.equals(i.get("carried"));
+        p.put("date", carried ? i.get("carriedFrom") : date);
+        p.put("close", carried ? i.get("decidedClose") : i.get("close"));
+        for (String k : List.of("side", "stance", "key", "wrongIf")) {
+            p.put(k, i.get(k));
+        }
+        return p;
+    }
+
+    /** 一定要重新辯論：沒有上次、不知道是哪天裁決的，或收盤已經離那天太遠 */
+    static boolean mustDebate(Map<String, Object> previous, Object close) {
+        if (previous == null || previous.get("date") == null || !(previous.get("close") instanceof Number was)
+                || !(close instanceof Number now) || was.doubleValue() <= 0) {
+            return true;
+        }
+        return Math.abs(now.doubleValue() / was.doubleValue() - 1) * 100 >= CARRY_MAX_MOVE_PCT;
+    }
+
+    /** 沿用的裁決由程式照抄上次的，並標明是哪天的；不該沿用的記下來 */
+    private static void carry(Map<String, Object> item, Map<String, Object> previous, List<String> problems) {
+        if (mustDebate(previous, item.get("close"))) {
+            problems.add(item.get("stockId") + "：股價已離上次裁決太遠，應該重新辯論卻沿用");
+        }
+        if (previous == null) {
+            item.put("carried", false);
+            return;
+        }
+        for (String k : List.of("side", "stance", "key", "wrongIf")) {
+            item.put(k, previous.get(k));
+        }
+        item.put("carriedFrom", previous.get("date"));
+        item.put("decidedClose", previous.get("close"));
     }
 
     private static Map<String, Object> item(Map<String, Object> r, Map<String, Object> stock, String group) {

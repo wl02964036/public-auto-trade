@@ -55,30 +55,24 @@ class ScreenEngineTests {
     }
 
     @Test
-    void momentumSkipsTheLastMonthAndHighIsMeasuredOverAYear() {
+    void highIsMeasuredOverAYear() {
         // 每天一根（含週末，方便算日子）：前 300 天從 100 漲到 400，之後一路跌
         StockSeries s = series(400, k -> k < 300 ? 100 + k : 400 - (k - 300));
         LocalDate day = START.plusDays(399);
         Metrics m = ScreenEngine.metrics(new Entry("1101", 1, "twse", 1), day, s, null);
-        int base6 = s.floorIndex(day.minusMonths(6));
-        assertThat(m.mom6m()).isCloseTo((s.close(399 - ScreenEngine.SKIP_DAYS) / s.close(base6) - 1) * 100,
-                within(1e-9));
         assertThat(m.fromHigh()).isCloseTo((301.0 / 400 - 1) * 100, within(1e-9)); // 最後一天收 301
 
         // 資料不到一年：算不出一年高點
         Metrics young = ScreenEngine.metrics(new Entry("1102", 1, "twse", 1), START.plusDays(200),
                 series(201, k -> 100 + k), null);
         assertThat(young.fromHigh()).isNull();
-        assertThat(young.mom6m()).isNotNull();
     }
 
     @Test
-    void methodsEAndFSortByMomentumAndClosenessToHigh() {
-        Metrics strong = new Metrics("1", 1, "twse", 1, 10.0, 0.0, 9.0, 9.0, 1.0, 0.5, 10.0, 2.0, 40.0, 30.0, -1.0);
-        Metrics weak = new Metrics("2", 2, "twse", 1, 10.0, 0.0, 9.0, 9.0, 1.0, 0.5, 10.0, 2.0, 40.0, -5.0, -20.0);
+    void methodFSortsByClosenessToHigh() {
+        Metrics strong = new Metrics("1", 1, "twse", 1, 10.0, 0.0, 9.0, 9.0, 1.0, 0.5, 10.0, 2.0, 40.0, -1.0);
+        Metrics weak = new Metrics("2", 2, "twse", 1, 10.0, 0.0, 9.0, 9.0, 1.0, 0.5, 10.0, 2.0, 40.0, -20.0);
         Metrics unknown = new Metrics("3", 3, "twse", 9, 10.0, 0.0, null, null, null, null, null, null, null);
-        assertThat(ScreenEngine.sort(List.of(unknown, weak, strong), Method.E)).extracting(Metrics::stockId)
-                .containsExactly("1", "2", "3");
         assertThat(ScreenEngine.sort(List.of(unknown, weak, strong), Method.F)).extracting(Metrics::stockId)
                 .containsExactly("1", "2", "3");
     }

@@ -15,7 +15,6 @@ import java.util.function.Function;
  * 距季線% = (收盤 − MA60) ÷ MA60；季線斜率% = MA60 跟 20 個交易日前比；
  * 2M 漲幅 = 收盤跟「兩個月前同一天以前最後一個交易日」比，超額 = 減掉同期大盤（上市比加權、上櫃比櫃買）；
  * 位置% = 收盤在 2M 區間最低到最高之間的位置。
- * 6M 動能 = 一個月前（21 個交易日前）的收盤跟六個月前比（學術上的「12-1／6-1 動能」，跳過最近一個月避開短線反轉）；
  * 距一年高點% = 收盤比一年內最高價低多少（0 = 就在高點）。
  */
 public final class ScreenEngine {
@@ -30,13 +29,13 @@ public final class ScreenEngine {
     /** 一檔在某天的指標；算不出來的是 null */
     public record Metrics(String stockId, int rank, String market, long tradeValue, Double close, Double changePct,
             Double ma20, Double ma60, Double distQ, Double slopeQ, Double ret2m, Double excess2m, Double position,
-            Double mom6m, Double fromHigh) {
+            Double fromHigh) {
 
         public Metrics(String stockId, int rank, String market, long tradeValue, Double close, Double changePct,
                 Double ma20, Double ma60, Double distQ, Double slopeQ, Double ret2m, Double excess2m,
                 Double position) {
             this(stockId, rank, market, tradeValue, close, changePct, ma20, ma60, distQ, slopeQ, ret2m, excess2m,
-                    position, null, null);
+                    position, null);
         }
 
         /** 同事版的排序組：距季線% 取整數，跌破季線算 0；算不出來為 null */
@@ -99,12 +98,6 @@ public final class ScreenEngine {
                 }
             }
         }
-        Double mom6m = null;
-        int base6 = s.floorIndex(day.minusMonths(6));
-        int skip = i - SKIP_DAYS;
-        if (base6 >= 0 && skip > base6 && s.continuous(base6, i)) {
-            mom6m = (s.close(skip) / s.close(base6) - 1) * 100;
-        }
         Double fromHigh = null;
         int base12 = s.floorIndex(day.minusYears(1));
         if (base12 >= 0 && s.continuous(base12, i)) {
@@ -117,11 +110,8 @@ public final class ScreenEngine {
             }
         }
         return new Metrics(e.stockId(), e.rank(), e.market(), e.tradeValue(), close, change, ma20, ma60, dist, slope,
-                ret2m, excess, position, mom6m, fromHigh);
+                ret2m, excess, position, fromHigh);
     }
-
-    /** 6M 動能跳過最近幾個交易日（約一個月） */
-    static final int SKIP_DAYS = 21;
 
     // ---------------------------------------------------------------- 排序方法
 
@@ -129,7 +119,6 @@ public final class ScreenEngine {
         A("回檔到季線（同事版）", "今天下跌的優先；再依距季線由近到遠（每 1% 一組，跌破季線算 0）；同組成交金額大的優先"),
         B("動能", "2 個月超額報酬（贏大盤多少）由高到低"),
         D("過濾後回檔", "先排除 2M 漲幅 > 30%、位置 ≥ 50%、收盤在月線下、季線往下的，剩下的用 A 的方式排"),
-        E("中期動能", "6 個月漲幅、但不算最近 1 個月（避開短線反轉），由高到低；學術上證據最多的動能排法"),
         F("接近一年高點", "收盤離一年內最高價越近越前面（52 週高點效應：接近高點的股票之後常繼續強）");
 
         public final String title;
@@ -153,7 +142,6 @@ public final class ScreenEngine {
                     .comparing((Metrics x) -> x.excess2m() == null ? Double.NEGATIVE_INFINITY : x.excess2m())
                     .reversed().thenComparing(byValue)).toList();
             case D -> list.stream().filter(Metrics::passesFilter).sorted(a).toList();
-            case E -> byDesc(list, Metrics::mom6m, byValue);
             case F -> byDesc(list, Metrics::fromHigh, byValue);
         };
     }
@@ -199,7 +187,7 @@ public final class ScreenEngine {
     }
 
     /** 每天的結果（畫圖用）：當天全部平均、各方法前 3 名平均 */
-    public record DayResult(LocalDate date, Double baseline, Double a3, Double b3, Double d3, Double e3, Double f3,
+    public record DayResult(LocalDate date, Double baseline, Double a3, Double b3, Double d3, Double f3,
             int eligible) {
     }
 
@@ -283,7 +271,7 @@ public final class ScreenEngine {
                     }
                 }
             }
-            daily.add(new DayResult(d, base, top3[0], top3[1], top3[2], top3[3], top3[4], fwd.size()));
+            daily.add(new DayResult(d, base, top3[0], top3[1], top3[2], top3[3], fwd.size()));
         }
 
         List<MethodResult> methods = new ArrayList<>();

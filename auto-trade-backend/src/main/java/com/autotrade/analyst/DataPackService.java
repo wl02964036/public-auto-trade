@@ -353,7 +353,7 @@ public class DataPackService {
 
     /**
      * 移動停損的參考：最近 {@value #TRAILING_DAYS} 個交易日（買進之後）的最高收盤，以及從那裡回落 {@value #TRAILING_PCT}%
-     * 的價位（對齊跳動單位）。收盤沒有還原除權息，跨過除息日的話最高收盤會偏高。
+     * 的價位（對齊跳動單位）。除權息日之前的收盤先還原（乘上 參考價÷除權息前收盤），不然除息後停損價會偏高。
      */
     private Map<String, Object> trailing(String id, LocalDate d, LocalDate notBefore) {
         Date start = jdbc.queryForObject("""
@@ -365,10 +365,14 @@ public class DataPackService {
             from = notBefore;
         }
         List<Map<String, Object>> top = jdbc.queryForList("""
-                SELECT to_char(trade_date, 'YYYY-MM-DD') AS date, close FROM stock_daily
-                WHERE stock_id = ? AND trade_date BETWEEN ? AND ? AND close > 0
-                ORDER BY close DESC, trade_date DESC LIMIT 1
-                """, id, Date.valueOf(from), Date.valueOf(d));
+                SELECT to_char(s.trade_date, 'YYYY-MM-DD') AS date, round(s.close * x.f, 2) AS close, x.f < 1 AS adjusted
+                FROM stock_daily s CROSS JOIN LATERAL (
+                    SELECT coalesce(exp(sum(ln(r.after_price / r.before_price))), 1)::numeric AS f
+                    FROM stock_dividend_result r WHERE r.stock_id = s.stock_id AND r.ex_date > s.trade_date
+                        AND r.ex_date <= ? AND r.before_price > 0 AND r.after_price > 0) x
+                WHERE s.stock_id = ? AND s.trade_date BETWEEN ? AND ? AND s.close > 0
+                ORDER BY s.close * x.f DESC, s.trade_date DESC LIMIT 1
+                """, Date.valueOf(d), id, Date.valueOf(from), Date.valueOf(d));
         if (top.isEmpty()) {
             return null;
         }
@@ -381,6 +385,9 @@ public class DataPackService {
         t.put("highDate", top.get(0).get("date"));
         t.put("pct", TRAILING_PCT);
         t.put("stop", stop);
+        if (Boolean.TRUE.equals(top.get(0).get("adjusted"))) {
+            t.put("note", "highClose 與 stop 已扣掉除權息");
+        }
         return t;
     }
 

@@ -69,7 +69,6 @@ class ScreenServiceTests {
         ScreenEngine.Metrics m = t.rows().get(0).metrics();
         // 一年內最高收盤 149（最高價也是 149）
         assertThat(m.fromHigh()).isCloseTo((close(DAYS - 1) / 149.0 - 1) * 100, within(1e-9));
-        assertThat(m.mom6m()).isNotNull();
         assertThat(m.distQ()).isNotNull();
 
         // 資料沒變：同一份結果

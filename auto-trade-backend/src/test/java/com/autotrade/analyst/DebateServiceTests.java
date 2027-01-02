@@ -133,6 +133,66 @@ class DebateServiceTests {
         assertThat(sims.cash(solo)).isEqualTo(250_000);
     }
 
+    /** 沿用的裁決標明是哪天的；股價離那天太遠就要重新辯論 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void carriedVerdictsKeepTheirDateAndExpireWhenThePriceMoves() throws Exception {
+        prepare();
+        assertThat(subject("9917").get("mustDebate")).isEqualTo(true); // 第一次
+        debates.store(report(List.of(item("0050", "BULL", "HOLD"), item("9917", "BULL", "HOLD"))));
+        LocalDate first = d;
+
+        d = d.plusDays(1);
+        day(d);
+        bar("0050", d, 100);
+        bar("9917", d, 50.5);
+        prepare();
+        assertThat(subject("9917").get("mustDebate")).isEqualTo(false);
+        Map<String, Object> again = item("9917", "BEAR", "SELL");
+        again.put("carried", true);
+        DebateService.Stored r = debates.store(report(List.of(item("0050", "BULL", "HOLD"), again)));
+        assertThat(r.problems()).noneMatch(p -> p.contains("應該重新辯論"));
+        Map<String, Object> saved = ((List<Map<String, Object>>) ((Map<String, Object>) debates.get(r.id()).orElseThrow()
+                .get("content")).get("items")).get(1);
+        assertThat(saved.get("carriedFrom")).isEqualTo(first.toString());
+        assertThat(saved.get("side")).isEqualTo("BULL"); // 照抄上次，不看這次寫的
+
+        // 跟最早裁決那天比（50 → 51.6 = +3.2%），不是跟前一天比
+        d = d.plusDays(1);
+        day(d);
+        bar("0050", d, 100);
+        bar("9917", d, 51.6);
+        prepare();
+        assertThat(subject("9917").get("mustDebate")).isEqualTo(true);
+        assertThat(debates.store(report(List.of(item("0050", "BULL", "HOLD"), again))).problems())
+                .anyMatch(p -> p.contains("應該重新辯論"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> subject(String id) throws Exception {
+        Map<String, Object> pack = new tools.jackson.databind.ObjectMapper()
+                .readValue(Files.readString(dir.resolve("pack.json")), Map.class);
+        return ((List<Map<String, Object>>) pack.get("subjects")).stream()
+                .filter(s -> id.equals(s.get("stockId"))).findFirst().orElseThrow();
+    }
+
+    /** 除息之後，除息前的最高收盤要先扣掉股利，停損價才不會偏高 */
+    @Test
+    @SuppressWarnings("unchecked")
+    void trailingStopIsAdjustedForDividends() {
+        bar("9917", d.minusDays(1), 100);
+        bar("9917", d, 90);
+        day(d.minusDays(1));
+        jdbc.update("INSERT INTO stock_dividend_result (stock_id, ex_date, before_price, after_price) VALUES ('9917', ?, 100, 95)",
+                Date.valueOf(d));
+        Map<String, Object> row = ((List<Map<String, Object>>) packs.build(admin).get("stocks")).stream()
+                .filter(m -> "9917".equals(m.get("stockId"))).findFirst().orElseThrow();
+        Map<String, Object> t = (Map<String, Object>) ((Map<String, Object>) row.get("holding")).get("trailing");
+        assertThat((BigDecimal) t.get("highClose")).isEqualByComparingTo("95");
+        assertThat((BigDecimal) t.get("stop")).isEqualByComparingTo("87.4");
+        assertThat(t.get("note").toString()).contains("除權息");
+    }
+
     /** 核心（大盤 ETF）不設移動停損，資料包就不給那個價位；衛星照舊 */
     @Test
     void onlySatellitesGetATrailingStop() {

@@ -37,7 +37,7 @@
 - `events`：基準日之後兩週的行事曆（`date`、`kind`、`stockId`／`name`、`title`、`detail`、`amount`、`time`）。`kind`：`EX_DIVIDEND` 除息（`amount` = 每股現金股利）、`EX_RIGHT` 除權（`amount` = 每股配幾股）、`DIV_PAY` 現金股利發放、`CONFERENCE` 法說會、`REVENUE` 月營收公布截止、`FINANCIAL` 財報公布截止、`HOLIDAY` 休市、`FOMC` 聯準會利率決議、`US_CPI` 美國 CPI、`CBC` 台灣央行理監事會、`ELECTION` 台灣或美國的全國性選舉投票日。
 - `portfolio`：預算、持股成本、可投入金額（`available` = 預算 + 已實現損益（含已入帳現金股利）− 一般持股成本；定期定額另外從薪水扣，不占可投入，`dcaCost` 是定期定額的成本）、券商手續費、每個衛星計畫的風險上限（`riskPerPlan`，見「部位大小」）、產業曝險（`industryExposure`，見「產業分散」）、上一份報告的分批計畫（`plans`）。
 - `stocks`：管理員的自選股（可能有持股 `holding`）。
-  - 持股（`holding`）有 `shares`、`cost`（總成本）、`avgCost`（每股均價，含定期定額）；另有 `trailing`：最近 60 個交易日的最高收盤（`highClose`、`highDate`）與從那裡回落 8% 的價位（`stop`），移動停損用（只有衛星有；核心不設移動停損，不給）。
+  - 持股（`holding`）有 `shares`、`cost`（總成本）、`avgCost`（每股均價，含定期定額）；另有 `trailing`：最近 60 個交易日的最高收盤（`highClose`、`highDate`）與從那裡回落 8% 的價位（`stop`），移動停損用（只有衛星有；核心不設移動停損，不給）。除權息之後 `highClose`、`stop` 已經扣掉股利，不用再調。
   - 每檔股票：`close`、`changePct`（單日漲跌 %）、`ret5dPct`（近 5 個交易日漲跌 %，已還原除權息）、`nextLimitUp`／`nextLimitDown`（次一交易日漲跌停）、`ma20`／`weeklyMa20` 與 `ma20OrderPrice`／`weeklyMa20OrderPrice`（已對齊跳動單位的掛單價）、`volumeZones.above`（收盤以上的賣壓區）／`volumeZones.below`（收盤以下的支撐區）、`institutional`、`margin`、`valuation`、`revenue`、`financials`（近 5 季）、`news`、`missing`、`canSuggestBuy`、`tick`（收盤所在區間的跳動單位）。
   - 估值（`valuation`）另有 `perPercentile`／`pbrPercentile`：今天的本益比、淨值比在自己過去 5 年的第幾百分位（0 = 最便宜、100 = 最貴，`historyYears` 是用了幾年資料；不到一年就沒有）。
 - `simAccount`：**你自己管理的 AI 帳戶**（模擬資金，跟管理員的錢分開），見「AI 帳戶」。

@@ -16,7 +16,7 @@
 ## 流程（照順序）
 
 1. 讀 `pack.json` 與 `candidates.json`。從候選挑**最多 5 檔**最值得辯論的（有機會買、或多空理由都很強），優先挑跟帳戶持股不同產業的；沒有值得的可以少挑。
-2. 決定**這次要辯論的名單**：`SIM` 全部、挑出的候選全部；`MINE` 沒有新變化的（跟 `previous` 比沒有跌破關鍵價、新營收、法說、重大新聞）就沿用上次裁決，標 `carried: true`，不用再辯論。
+2. 決定**這次要辯論的名單**：`SIM` 全部、挑出的候選全部；`MINE` 裡 `mustDebate: true` 的一定要辯論；其他的跟 `previous`（`date` 那天、收盤 `close` 時的裁決）比沒有新變化才能沿用上次裁決，標 `carried: true`，不用再辯論。**新變化**：`key` 或 `wrongIf` 提到的價位被穿過（漲破或跌破都算，例如理由寫「站上 6,310」，現在跌回 6,200）、除權息、新營收、法說、重大新聞。
 3. **第一輪**：用 Task 工具同時開兩個子代理，各自獨立，**不要把你的看法或對方的內容告訴它們**：
    - 唱多：「讀 auto-trade-backend/analyst/debate/BULL.md 並照著做。第一輪。名單：…（代號）」→ 寫到 `analyst-out/bull.json`
    - 唱空：「讀 auto-trade-backend/analyst/debate/BEAR.md 並照著做。第一輪。名單：…（代號）」→ 寫到 `analyst-out/bear.json`
@@ -77,6 +77,6 @@
 }
 ```
 
-- `subjects` 每一檔都要在 `items` 裡，再加上挑的候選。`carried: true` 的 `bull`、`bear` 可以是空陣列，但 `side`、`stance`、`key`、`wrongIf` 照抄上次的。
+- `subjects` 每一檔都要在 `items` 裡，再加上挑的候選。`carried: true` 的 `bull`、`bear` 可以是空陣列，`side`、`stance`、`key`、`wrongIf` 照抄上次的（程式也會照抄，並標明是哪天的裁決）。
 - `bull`、`bear` 忠實濃縮兩邊的理由，不要替輸的一方改弱。
 - `confidence` 1～5。
