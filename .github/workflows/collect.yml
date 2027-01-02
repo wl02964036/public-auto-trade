@@ -267,7 +267,8 @@ jobs:
                               ("程式輸出", f"{tmp}/run.log"), ("執行紀錄", "auto-trade-backend/run-summary.txt")]:
               if os.path.exists(path):
                   parts.append(f"\n===== {title} =====\n" + open(path, encoding="utf-8", errors="replace").read())
-          if env["JOB"] == "ai-debate" and os.path.isdir("analyst-out"):  # 雙方的原文也留著，方便檢討
+          # 多空辯論留雙方原文；盤前、盤後、週報也留報告全文（資料庫之外多一份，方便檢討）
+          if (env["JOB"] == "ai-debate" or env["JOB"].startswith("ai-report-")) and os.path.isdir("analyst-out"):
               for f in sorted(os.listdir("analyst-out")):
                   parts.append(f"\n===== {f} =====\n" + open(f"analyst-out/{f}", encoding="utf-8", errors="replace").read())
           text = "".join(parts)
